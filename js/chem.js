@@ -86,8 +86,8 @@ export function miniGrid(rec) {
 export function chemTodayHtml(day) {
   const recs = testsOn(day), last = recs[recs.length - 1], adj = adjOn(day);
   const bad = last ? tests().filter(t => { const l = chemLevel(t, last.v[t.id]); return l && l.lv !== 'ok'; }) : [];
-  return `<section><div class="sec-head"><h2>Water chemistry</h2><span class="count">${recs.length ? `${recs.length} test${recs.length > 1 ? 's' : ''}` : ''}</span>
-      <button class="small" data-act="chem-new" data-day="${day}">＋ Log test</button></div>
+  return `<section><div class="sec-head"><h2>Water chemistry</h2><span class="count">${last ? 'daily test done' : ''}</span>
+      <button class="small" data-act="chem-new" data-day="${day}">${last ? 'Edit test' : '＋ Log test'}</button></div>
     ${last ? `<button class="card chem-card" data-act="chem-edit" data-id="${last.id}">${miniGrid(last)}
         <span class="chem-foot">${last.time ? `Tested ${esc(last.time)}` : 'Tested'}${bad.length ? bad.map(t => `<small class="adv ${chemLevel(t, last.v[t.id]).lv}">${esc(shortLabel(t))}: ${esc(advice(t, last.v[t.id]))}</small>`).join('') : '<small class="adv ok">All in range</small>'}</span></button>`
       : '<div class="card empty-card"><span class="muted">No water test logged for this day.</span></div>'}
@@ -102,7 +102,7 @@ route('chem', {
     const T = tests(), groups = [...new Set(T.map(t => t.g))];
     const feed = [...records().map(r => ({ r, k: 't' })), ...adjustments().map(r => ({ r, k: 'a' }))].sort((a, b) => byStamp(b.r, a.r)).slice(0, 20);
     return `${groups.map(g => `<div class="sec-head"><h2>${esc(groupName(g))}</h2></div><div class="tiles two">${T.filter(t => t.g === g).map(tile).join('')}</div>`).join('')}
-      <div class="btn-row"><button data-act="chem-new">＋ Log test</button><button class="secondary" data-act="adj-new">${WRENCH} Log adjustment</button></div>
+      <div class="btn-row"><button data-act="chem-new">${testsOn(ymd()).length ? "Edit today's test" : '＋ Log test'}</button><button class="secondary" data-act="adj-new">${WRENCH} Log adjustment</button></div>
       <button class="card action" data-act="go" data-to="chemrep"><span class="action-ico">${CHART}</span><span class="lbl"><b>Chem report</b><small>Targets, trends and adjustments · share as PNG</small></span><span class="chev">›</span></button>
       <div class="sec-head"><h2>Recent</h2></div>
       <div class="card list">${feed.length ? feed.map(({ r, k }) => k === 't'
@@ -144,7 +144,7 @@ function tickSamples(day, time) {
 }
 
 act({
-  'chem-new': el => testSheet(null, el.dataset.day || (cur().name === 'today' && cur().params.day) || ymd()),
+  'chem-new': el => { const day = el.dataset.day || (cur().name === 'today' && cur().params.day) || ymd(), ex = testsOn(day).pop(); testSheet(ex || null, day); },
   'chem-edit': el => { const r = S().chem.find(x => x.id === el.dataset.id); if (r) testSheet(r); },
   'chem-live': el => chemLive(el.dataset.t),
   'chem-save': () => {
@@ -158,7 +158,11 @@ act({
     }
     const note = $('#cNote').value.trim();
     if (!Object.keys(v).length && !note) return toast('Enter at least one result');
+    // One test a day: saving onto a day that already has a test replaces it.
+    const clash = S().chem.filter(x => x.date === date && x.id !== tctx.id);
+    if (clash.length && !confirm(`${mdy(date)} already has a test. Replace it with this one?`)) return;
     update(s => {
+      if (clash.length) s.chem = s.chem.filter(x => !clash.includes(x));
       const rec = tctx.id ? s.chem.find(x => x.id === tctx.id) : null;
       const out = Object.assign(rec || { id: uid('ch') }, { date, time: time || nowHM(), v });
       if (note) out.note = note; else delete out.note;

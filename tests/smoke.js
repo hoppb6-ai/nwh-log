@@ -106,8 +106,15 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails.p
       await click('[data-act="adj-save"]'); await pg.waitForTimeout(150);
     }
   }
-  const cs = await pg.evaluate(() => { const s = JSON.parse(localStorage.getItem('nwh4.data')); return { n: s.chem.length, a: s.chemAdj.length }; });
-  ok(cs.n === 6 && cs.a === 2, 'six tests and two adjustments saved ' + JSON.stringify(cs));
+  await click('.btn-row [data-act="chem-new"]'); await pg.waitForSelector('#cv-b1so3');
+  ok(/Edit water test/.test(await pg.textContent('.sheet-head')) && await pg.inputValue('#cv-b1so3') === '36', "Log test opens today's test (one a day)");
+  await pg.fill('#cDate', await addDay(-1)); await click('[data-act="chem-save"]'); await pg.waitForTimeout(200); // moved onto yesterday: replaces it (confirm accepted)
+  ok(await pg.evaluate(d => JSON.parse(localStorage.getItem('nwh4.data')).chem.filter(r => r.date === d).length, await addDay(-1)) === 1, 'saving onto a day with a test replaces it');
+  { const n = await pg.evaluate(() => JSON.parse(localStorage.getItem('nwh4.data')).chem.length); ok(n === 5, 'five tests left after replace: ' + n); }
+  await click('.btn-row [data-act="chem-new"]'); await pg.waitForSelector('#cv-b1so3'); for (const [k, v] of [['b1so3', 36], ['b1cond', 3600], ['b2so3', 33], ['b2cond', 3900], ['cph', 8.3]]) await pg.fill('#cv-' + k, String(v));
+  await click('[data-act="chem-save"]'); await pg.waitForTimeout(200);
+  const cs2 = await pg.evaluate(() => { const s = JSON.parse(localStorage.getItem('nwh4.data')); return { n: s.chem.length, a: s.chemAdj.length }; });
+  ok(cs2.n === 6 && cs2.a === 2, 'six tests and two adjustments saved ' + JSON.stringify(cs2));
   ok(await pg.evaluate(d => { const it = JSON.parse(localStorage.getItem('nwh4.data')).days[d].items; return it.samples.done && it.wscheck.done; }, tday), 'test ticks the sample checklist items');
   await shot('chem'); await pg.screenshot({ path: `${OUT}/chem-full.png`, fullPage: true });
   await click('[data-act="go"][data-to="chemrep"]'); await pg.waitForTimeout(400);
