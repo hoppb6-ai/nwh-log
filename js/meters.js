@@ -1,0 +1,80 @@
+// Meter readings: history, usage between reads, and sanity checks (lower values, impossible run time, bad read dates).
+import { S } from './store.js';
+import { addDays, daysBetween, fmtNum, md, round2, stampMs } from './util.js';
+
+export const items = () => S().settings.checklist;
+export const meters = () => { const all = items().filter(i => i.meter); return S().settings.meterOrder.map(id => all.find(i => i.id === id)).filter(Boolean); };
+export const plainItems = () => items().filter(i => !i.meter);
+export const meterDef = id => items().find(i => i.id === id);
+
+/** All readings for a meter, ordered by log day. */
+export function series(id) {
+  const out = [];
+  for (const day of Object.keys(S().days).sort()) {
+    const r = (S().days[day].items || {})[id];
+    if (r && r.value != null && r.value !== '' && !isNaN(r.value)) out.push({ day, value: Number(r.value), date: r.readDate || day, time: r.time || '', reviewed: !!r.reviewed });
+  }
+  return out;
+}
+
+const median = a => { if (!a.length) return null; const s = [...a].sort((x, y) => x - y), m = s.length >> 1; return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2; };
+
+/** Typical usage per day, from consecutive-day reads only (ignores gaps). */
+export function typicalPerDay(id, ser = series(id)) {
+  const per = [];
+  for (let i = 1; i < ser.length; i++) {
+    const gap = daysBetween(ser[i - 1].date, ser[i].date);
+    if (gap === 1) { const d = ser[i].value - ser[i - 1].value; if (d >= 0) per.push(d); }
+  }
+  return median(per);
+}
+
+/**
+ * Compare the reading logged on `day` with the previous reading.
+ * Returns null when there is no reading that day, else
+ * { cur, prev, diff, hours (elapsed between reads or null), text, flags: [string] }.
+ */
+export function compare(id, day, ser = series(id)) {
+  const def = meterDef(id); if (!def) return null;
+  const i = ser.findIndex(r => r.day === day); if (i < 0) return null;
+  const cur = ser[i], prev = ser[i - 1] || null, flags = [];
+  const badStamp = r => Math.abs(daysBetween(r.day, r.date)) > 1;
+
+  if (badStamp(cur)) flags.push(`Read date ${md(cur.date)} is more than a day from the log day ${md(day)}`);
+  if (!prev) return { cur, prev, diff: null, hours: null, text: 'First reading', flags: cur.reviewed ? [] : flags, reviewed: !!cur.reviewed };
+
+  const diff = round2(cur.value - prev.value);
+  // A previous read with an impossible date can't be trusted for elapsed time; don't let one bad stamp flag the next day too.
+  const a = badStamp(prev) ? null : stampMs(prev.date, prev.time), b = stampMs(cur.date, cur.time);
+  const hours = a != null && b != null ? round2((b - a) / 36e5) : null;
+  const dayGap = daysBetween(prev.date, cur.date);
+
+  if (cur.date < prev.date || (hours != null && hours <= 0)) flags.push(`Read ${md(cur.date)}${cur.time ? ' ' + cur.time : ''} is not after the previous read ${md(prev.date)}${prev.time ? ' ' + prev.time : ''}`);
+  if (diff < 0) flags.push(`Lower than the previous reading (${fmtNum(prev.value, def.dec || 0)} on ${md(prev.date)}) — typo or meter rollover?`);
+  if (def.hours && hours != null && hours > 0 && diff > hours + 0.25) flags.push(`Ran ${fmtNum(diff, 2)} hrs but only ${fmtNum(hours, 1)} hrs passed between reads`);
+  if (!def.hours && diff > 0) {
+    const typ = typicalPerDay(id, ser), span = hours != null && hours > 0 ? hours / 24 : Math.max(dayGap, 1);
+    if (typ && span < 0.25 && diff > typ * Math.max(span, 0.05) * 4 + typ * 0.1) flags.push(`Used ${fmtNum(diff)} in only ${fmtNum(hours, 1)} hrs (typical is ${fmtNum(typ)}/day) — check the read date`);
+  }
+
+  const over = hours != null ? ` over ${fmtNum(hours, 1)} hrs` : dayGap > 1 ? ` since ${md(prev.date)}` : '';
+  const text = def.hours ? `Ran ${fmtNum(diff, 2)} hrs${over}` : `Used ${fmtNum(diff)}${over}`;
+  return { cur, prev, diff, hours, text, flags: cur.reviewed ? [] : flags, reviewed: cur.reviewed && flags.length > 0 };
+}
+
+/** Every flagged reading, newest first. */
+export function allFlags() {
+  const out = [];
+  for (const m of meters()) {
+    const ser = series(m.id);
+    for (const r of ser) { const c = compare(m.id, r.day, ser); if (c && c.flags.length) out.push({ id: m.id, label: m.label, day: r.day, flags: c.flags }); }
+  }
+  return out.sort((a, b) => b.day.localeCompare(a.day));
+}
+
+/** Flags for one day (all meters). */
+export function dayFlags(day) {
+  return meters().flatMap(m => { const c = compare(m.id, day); return c ? c.flags.map(f => ({ id: m.id, label: m.label, text: f })) : []; });
+}
+
+export const nextDay = d => addDays(d, 1);

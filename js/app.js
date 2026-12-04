@@ -1,0 +1,42 @@
+// Start-up: load data, lock screen, tabs, auto-lock, service worker.
+import { loadState, requestPersist, S, VERSION } from './store.js';
+import { initEvents, go, render, act, cur } from './ui.js';
+import { $ } from './util.js';
+import { hasPin, pinDecided, showLock } from './pin.js';
+import { applyTheme } from './theme.js';
+import './fields.js';
+import './today.js';
+import './history.js';
+import './boiler.js';
+import './procs.js';
+import './exports.js';
+import './settings.js';
+
+let hiddenAt = null, locking = false;
+
+async function lock(mode) {
+  if (locking) return; locking = true;
+  await showLock(mode); locking = false; render();
+}
+
+act({ tab: el => go(el.dataset.tab, {}, { replace: true }), 'lock-now': () => hasPin() && lock('unlock') });
+
+async function start() {
+  loadState(); applyTheme(); initEvents();
+  $('#ver').textContent = VERSION;
+  go('today', {}, { replace: true });
+  if (!pinDecided()) await lock('setup');
+  else if (hasPin()) await lock('unlock');
+  requestPersist();
+
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) { hiddenAt = Date.now(); return; }
+    const mins = Number(S().settings.lockMin) || 5;
+    if (hasPin() && hiddenAt && Date.now() - hiddenAt > mins * 60000) lock('unlock');
+    else if (cur().name === 'today' || cur().name === 'run') render(); // refresh dates/timers after a long pause
+    hiddenAt = null;
+  });
+
+  if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) navigator.serviceWorker.register('sw.js').catch(() => {});
+}
+start();
