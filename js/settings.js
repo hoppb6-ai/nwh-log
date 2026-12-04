@@ -5,7 +5,6 @@ import { $, esc, mdy, uid, shareFiles, pickFile, openSheet, closeSheet, toast } 
 import { hasPin, showLock, clearPin, checkPin } from './pin.js';
 import { applyTheme } from './theme.js';
 
-const ago = ts => { if (!ts) return 'never'; const m = Math.round((Date.now() - ts) / 60000); return m < 60 ? `${m} min ago` : m < 1440 ? `${Math.round(m / 60)} h ago` : `${Math.round(m / 1440)} days ago`; };
 
 route('more', {
   tab: 'more',
