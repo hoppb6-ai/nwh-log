@@ -3,7 +3,7 @@ import { S, update, getMeta, setMeta, backupBlob, backupName, parseBackup, repla
 import { route, act, go, render, pageHead } from './ui.js';
 import { $, esc, mdy, uid, shareFiles, pickFile, openSheet, closeSheet, toast } from './util.js';
 import { hasPin, showLock, clearPin, checkPin } from './pin.js';
-import { applyTheme } from './theme.js';
+import { applyTheme, PALETTES, DEFAULT_PALETTE } from './theme.js';
 
 
 route('more', {
@@ -137,6 +137,8 @@ route('setGeneral', {
         <div class="btn-row"><button data-act="pin-set">${hasPin() ? 'Change PIN' : 'Set a PIN'}</button>${hasPin() ? '<button class="secondary" data-act="pin-off">Turn off PIN</button>' : ''}</div>
         <label>Lock after the app is in the background for<select data-change="lock-min">${[[1, '1 minute'], [5, '5 minutes'], [15, '15 minutes'], [60, '1 hour']].map(([v, l]) => `<option value="${v}" ${Number(st.lockMin) === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
         <p class="muted small">The PIN is stored only as a scrambled hash. It stops someone from opening the app; it does not encrypt the data.</p></div>
+      <div class="card"><h2>Colors</h2><div class="swatches">${Object.entries(PALETTES).map(([k, [name, h, p, bg, ac]]) => `<button class="swatch${(st.palette || DEFAULT_PALETTE) === k ? ' on' : ''}" data-act="palette" data-v="${k}" aria-pressed="${(st.palette || DEFAULT_PALETTE) === k}">
+        <i><span style="background:${h}"></span><span style="background:${p}"></span><span style="background:${bg}"></span><span style="background:${ac}"></span></i>${name}</button>`).join('')}</div></div>
       <div class="card"><h2>Display</h2><div class="seg">${[['auto', 'Auto'], ['light', 'Light'], ['dark', 'Dark']].map(([v, l]) => `<button data-act="theme" data-v="${v}" class="${st.theme === v ? 'on' : ''}">${l}</button>`).join('')}</div>
         <label>Week starts on<select data-change="week-start">${[[0, 'Sunday'], [1, 'Monday']].map(([v, l]) => `<option value="${v}" ${Number(st.weekStart) === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label></div>
       <div class="card"><h2>Erase</h2><p class="muted small">Deletes everything in the app on this phone. Save a backup first.</p><button class="secondary danger" data-act="erase">Erase all data…</button></div>`;
@@ -149,6 +151,7 @@ act({
   },
   'pin-off': async () => { const old = prompt('Enter your current PIN to turn it off'); if (old === null) return; if (!(await checkPin(old))) return toast('Wrong PIN'); clearPin(); render(); toast('PIN turned off'); },
   'lock-min': el => update(s => { s.settings.lockMin = Number(el.value); }),
+  'palette': el => { update(s => { s.settings.palette = el.dataset.v; }); applyTheme(); render(); },
   'theme': el => { update(s => { s.settings.theme = el.dataset.v; }); applyTheme(); render(); },
   'week-start': el => update(s => { s.settings.weekStart = Number(el.value); }),
   'erase': async () => {
