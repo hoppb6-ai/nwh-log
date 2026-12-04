@@ -48,7 +48,7 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails.p
   // enter readings for a new day via the sequence
   await click('#tabs [data-tab="today"]'); await pg.waitForTimeout(200);
   await click('[data-act="day-shift"][data-n="1"]'); await pg.waitForTimeout(200);
-  const day = await pg.evaluate(() => document.querySelector('.date-lbl input').value); console.log('   entering on', day);
+  const day = await pg.evaluate(() => document.querySelector('.day-title input').value); console.log('   entering on', day);
   await click('[data-act="meter-seq"]'); await pg.waitForSelector('#mVal');
   await pg.fill('#mVal', '1054700'); await pg.waitForTimeout(100); const pv = await pg.textContent('#mPrev'); console.log('   preview:', pv);
   ok(/Used/.test(pv), 'live usage preview');
@@ -59,7 +59,7 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails.p
   dismissNext = true; await click('[data-act="meter-save"]'); await pg.waitForTimeout(200);
   ok(await pg.isVisible('#mVal'), 'lower reading needs confirmation (dismissed, not saved)');
   await click('.sheet-head [data-act="sheet-close"]');
-  await click('.chk [data-act="chk-toggle"]'); await pg.waitForTimeout(200);
+  await click('.item [data-act="chk-toggle"]'); await pg.waitForTimeout(200);
   const st = await pg.evaluate(d => JSON.parse(localStorage.getItem('nwh4.data')).days[d], day);
   ok(st && st.items.gas.value === 1054700 && st.items.evap.done, 'reading + check saved');
   await shot('today-new');
@@ -74,7 +74,7 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails.p
   await click('[data-act="bs-save"]'); await pg.waitForTimeout(200); await shot('boiler-after');
   // procedures
   await click('#tabs [data-tab="procs"]'); await pg.waitForTimeout(200);
-  const hasActive = await pg.isVisible('.run-card'); console.log('   imported in-progress run visible:', hasActive);
+  const hasActive = await pg.isVisible('.strip.run'); console.log('   imported in-progress run visible:', hasActive);
   await shot('procs');
   await click('[data-act="run-open"]'); await pg.waitForTimeout(200); await shot('run');
   await click('[data-act="run-discard"]'); await pg.waitForTimeout(200);

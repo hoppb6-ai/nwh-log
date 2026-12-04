@@ -1,11 +1,11 @@
 // Reports: daily report and range spreadsheets, shown on screen and exported as PNG, PDF or CSV.
 import { S } from './store.js';
-import { route, act, go, cur } from './ui.js';
+import { route, act, go, cur, pageHead } from './ui.js';
 import { esc, ymd, addDays, mdy, md, longDate, fmtNum, decOf, parseYmd, shareFiles, toast } from './util.js';
 import { meters, items, series, compare, dayFlags } from './meters.js';
 import { progress } from './today.js';
 
-/* A document is { title, subtitle, sections: [{ heading, cols: [{ label, w, align }], rows: [[cell]], flagRows: Set<index> }] } */
+/* A document is { title, subtitle, summary: [text], sections: [{ heading, cols: [{ label, w, align }], rows: [[cell]], flagCells: Set<"row:col">, totalRow }] } */
 
 const U = () => S().settings.units;
 const inDay = (l, day) => l.filter(r => r.date === day).sort((a, b) => (a.time || '').localeCompare(b.time || ''));
@@ -16,11 +16,11 @@ export function dailyDoc(day) {
   const plain = items().filter(i => !i.meter), doneN = plain.filter(i => d[i.id] && d[i.id].done).length;
   sections.push({ heading: `Checklist (${doneN}/${plain.length} done)`, cols: [{ label: 'Item', w: 4 }, { label: 'Done', w: 1 }, { label: 'Time', w: 1 }, { label: 'Note', w: 4 }],
     rows: plain.map(i => { const r = d[i.id] || {}; return [i.label, r.done ? '✓' : '', r.time || '', r.note || '']; }) });
-  const mf = new Set();
-  sections.push({ heading: 'Meter readings', cols: [{ label: 'Meter', w: 3 }, { label: 'Reading', w: 2, align: 'r' }, { label: 'Read at', w: 2 }, { label: 'Used / ran', w: 3 }, { label: 'Note / check', w: 4 }],
-    rows: meters().map((m, i) => { const r = d[m.id] || {}, c = compare(m.id, day); if (c && c.flags.length) mf.add(i);
+  const mf = new Set(), msDone = meters().filter(m => d[m.id] && d[m.id].value != null).length;
+  sections.push({ heading: `Meter readings (${msDone}/${meters().length})`, cols: [{ label: 'Meter', w: 3 }, { label: 'Reading', w: 2, align: 'r' }, { label: 'Read at', w: 2 }, { label: 'Used / ran', w: 3 }, { label: 'Note / check', w: 4 }],
+    rows: meters().map((m, i) => { const r = d[m.id] || {}, c = compare(m.id, day); if (c && c.flags.length) { mf.add(`${i}:1`); mf.add(`${i}:4`); }
       return [m.label, r.value != null ? fmtNum(r.value, Math.max(m.dec || 0, decOf(r.value))) : '', r.value != null ? `${md(r.readDate || day)} ${r.time || ''}` : '', c ? c.text : '', [r.note, ...(c ? c.flags.map(f => '! ' + f) : [])].filter(Boolean).join(' · ')]; }),
-    flagRows: mf });
+    flagCells: mf });
   const bl = inDay(S().boilerLog, day), nm = b => (set.boilers.find(x => x.id === b) || { name: b }).name;
   if (bl.length) sections.push({ heading: 'Boiler readings', cols: [{ label: 'Time', w: 1 }, { label: 'Boiler', w: 2 }, { label: `Pressure (${U().press})`, w: 2, align: 'r' }, { label: `Temp (${U().temp})`, w: 2, align: 'r' }, { label: `Feed (${U().feed})`, w: 2, align: 'r' }, { label: 'Status / note', w: 3 }],
     rows: bl.map(r => [r.time || '', nm(r.b), r.press != null ? fmtNum(r.press) : '', r.temp != null ? fmtNum(r.temp) : '', r.feed != null ? fmtNum(r.feed, 1) : '', [r.status, r.note].filter(Boolean).join(' · ')]) });
@@ -30,7 +30,9 @@ export function dailyDoc(day) {
   if (fan.length) sections.push({ heading: 'Fan speed', cols: [{ label: 'Time', w: 1 }, { label: 'Setting', w: 3 }, { label: 'Hz', w: 1, align: 'r' }, { label: 'Note', w: 5 }], rows: fan.map(r => [r.time || '', r.kind === 'ign' ? 'Ignition speed' : 'Full operating speed', fmtNum(r.hz, 2), r.note || '']) });
   const runs = S().runs.filter(r => r.date === day);
   runs.forEach(r => sections.push({ heading: `Procedure: ${r.name} (${r.time})`, cols: [{ label: 'Time', w: 1 }, { label: 'Step', w: 10 }], rows: r.steps.map(s => [s.time || '—', s.text]) }));
-  return { title: `Daily report — ${longDate(day)}`, subtitle: [set.employer, set.operator && 'Operator: ' + set.operator].filter(Boolean).join(' · '), sections, file: `NWH-Daily-${day}` };
+  const nf = dayFlags(day).length;
+  return { title: `Daily report — ${longDate(day)}`, subtitle: [set.employer, set.operator && 'Operator: ' + set.operator].filter(Boolean).join(' · '), sections, file: `NWH-Daily-${day}`,
+    summary: [`Checklist ${doneN}/${plain.length}`, `Meters ${msDone}/${meters().length}`, nf ? `${nf} reading${nf > 1 ? 's' : ''} to check` : 'No readings to check', runs.length && `${runs.length} procedure run${runs.length > 1 ? 's' : ''}`].filter(Boolean) };
 }
 
 export function rangeDoc(kind, from, to) {
@@ -43,35 +45,43 @@ export function rangeDoc(kind, from, to) {
       ...S().blowoff.filter(inR).map(r => [r.date, r.time || '', 'Blow-off', '', '', '', `${r.valve} · spoke ${r.clock} o'clock${r.note ? ' · ' + r.note : ''}`]),
       ...S().fan.filter(inR).map(r => [r.date, r.time || '', 'Fan', '', '', '', `${r.kind === 'ign' ? 'Ignition' : 'Full'} ${fmtNum(r.hz, 2)} Hz${r.note ? ' · ' + r.note : ''}`]),
     ].sort((a, b) => (a[0] + a[1]).localeCompare(b[0] + b[1])).map(r => [md(r[0]), ...r.slice(1)]);
-    return { title: 'Boiler log', subtitle: range, file: `NWH-Boiler-${from}-to-${to}`,
+    return { title: 'Boiler log', subtitle: range, summary: [`${rows.length} entries`], file: `NWH-Boiler-${from}-to-${to}`,
       sections: [{ heading: '', cols: [{ label: 'Date', w: 1.2 }, { label: 'Time', w: 1 }, { label: 'What', w: 2 }, { label: `Press (${U().press})`, w: 1.5, align: 'r' }, { label: `Temp (${U().temp})`, w: 1.5, align: 'r' }, { label: `Feed (${U().feed})`, w: 1.5, align: 'r' }, { label: 'Details', w: 5 }], rows }] };
   }
   if (kind === 'meters') {
     const ms = meters(), flags = new Set(), rows = [];
+    let nFlag = 0;
     days.forEach(day => {
       const d = (S().days[day] || {}).items || {};
       if (!ms.some(m => d[m.id] && d[m.id].value != null)) return;
-      if (dayFlags(day).length) flags.add(rows.length);
-      rows.push([md(day), ...ms.flatMap(m => { const r = d[m.id], c = compare(m.id, day); return [r && r.value != null ? fmtNum(r.value, Math.max(m.dec || 0, decOf(r.value))) : '', c && c.diff != null ? fmtNum(c.diff, m.hours ? 2 : 0) + (c.flags.length ? ' !' : '') : '']; })]);
+      const ri = rows.length;
+      rows.push([md(day), ...ms.flatMap((m, k) => { const r = d[m.id], c = compare(m.id, day);
+        if (c && c.flags.length) { flags.add(`${ri}:${1 + 2 * k}`); flags.add(`${ri}:${2 + 2 * k}`); nFlag++; }
+        return [r && r.value != null ? fmtNum(r.value, Math.max(m.dec || 0, decOf(r.value))) : '', c && c.diff != null ? fmtNum(c.diff, m.hours ? 2 : 0) + (c.flags.length ? ' !' : '') : '']; })]);
     });
     const tot = ['Total', ...ms.flatMap(m => { const s = series(m.id).filter(r => r.day >= from && r.day <= to); const t = s.length > 1 ? s[s.length - 1].value - s[0].value : null; return ['', t != null ? fmtNum(t, m.hours ? 2 : 0) : '']; })];
     const short = l => l.replace(/ meter( reading)?$/i, '').replace(/ Gas Meter$/, ' gas').replace(/ hour$/i, ' hrs');
     return { title: 'Meter readings', subtitle: range, file: `NWH-Meters-${from}-to-${to}`,
-      sections: [{ heading: '', cols: [{ label: 'Date', w: 1 }, ...ms.flatMap(m => [{ label: short(m.label), w: 1.6, align: 'r' }, { label: m.hours ? 'Ran' : 'Used', w: 1.1, align: 'r' }])], rows: rows.length ? [...rows, tot] : [], flagRows: flags }] };
+      sections: [{ heading: '', cols: [{ label: 'Date', w: 1 }, ...ms.flatMap(m => [{ label: short(m.label), w: 1.6, align: 'r' }, { label: m.hours ? 'Ran' : 'Used', w: 1.1, align: 'r' }])], rows: rows.length ? [...rows, tot] : [], flagCells: flags, totalRow: true }],
+      summary: [`${rows.length} days with readings`, nFlag ? `${nFlag} reading${nFlag > 1 ? 's' : ''} to check (highlighted)` : 'No readings to check'] };
   }
   // checklist
   const plain = items().filter(i => !i.meter);
   const rows = days.filter(d => S().days[d]).map(day => { const d = S().days[day].items || {}, p = progress(day);
     return [md(day), `${p.done}/${p.total}`, ...plain.map(i => d[i.id] && d[i.id].done ? '✓ ' + (d[i.id].time || '') : ''), plain.map(i => d[i.id] && d[i.id].note ? `${i.label}: ${d[i.id].note}` : '').filter(Boolean).join(' · ')]; });
-  return { title: 'Daily checklist', subtitle: range, file: `NWH-Checklist-${from}-to-${to}`,
+  const full = rows.filter(r => { const [a, b] = r[1].split('/'); return a === b; }).length;
+  return { title: 'Daily checklist', subtitle: range, summary: [`${rows.length} days logged`, `${full} complete`], file: `NWH-Checklist-${from}-to-${to}`,
     sections: [{ heading: '', cols: [{ label: 'Date', w: 1 }, { label: 'Done', w: 0.9 }, ...plain.map(i => ({ label: i.label.replace(/ system check$/, ' check'), w: 1.3 })), { label: 'Notes', w: 3.5 }], rows }] };
 }
 
 /* ---------- on-screen ---------- */
-function docHtml(doc) {
-  return `<div class="doc"><h2>${esc(doc.title)}</h2>${doc.subtitle ? `<p class="muted">${esc(doc.subtitle)}</p>` : ''}
-    ${doc.sections.map(s => `${s.heading ? `<h3>${esc(s.heading)}</h3>` : ''}${s.rows.length ? `<div class="tbl-wrap"><table class="tbl"><thead><tr>${s.cols.map(c => `<th class="${c.align || ''}">${esc(c.label)}</th>`).join('')}</tr></thead>
-      <tbody>${s.rows.map((r, i) => `<tr class="${s.flagRows && s.flagRows.has(i) ? 'flag' : ''}">${r.map((c, j) => `<td class="${s.cols[j].align || ''}">${esc(c)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>` : '<p class="muted">Nothing logged.</p>'}`).join('')}</div>`;
+function docHtml(doc, { head = true } = {}) {
+  const fc = (s, i, j) => s.flagCells && s.flagCells.has(`${i}:${j}`) ? ' flag' : '';
+  const top = head ? `<div class="doc-head"><img src="icon-192.png" alt="" width="40" height="40"><div><h2>${esc(doc.title)}</h2>${doc.subtitle ? `<small>${esc(doc.subtitle)}</small>` : ''}</div></div>` : '';
+  return `<div class="doc">${top}
+    ${doc.summary ? `<div class="chips">${doc.summary.map(t => `<span class="chip${/to check \(|reading.? to check$/.test(t) && !/^No /.test(t) ? ' warn' : ''}">${esc(t)}</span>`).join('')}</div>` : ''}
+    ${doc.sections.map(s => `${s.heading ? `<h3>${esc(s.heading)}</h3>` : ''}${s.rows.length ? `<div class="card tbl-wrap"><table class="tbl"><thead><tr>${s.cols.map(c => `<th class="${c.align || ''}">${esc(c.label)}</th>`).join('')}</tr></thead>
+      <tbody>${s.rows.map((r, i) => `<tr class="${s.totalRow && i === s.rows.length - 1 ? 'total' : ''}">${r.map((c, j) => `<td class="${s.cols[j].align || ''}${fc(s, i, j)}">${esc(c)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>` : '<p class="muted">Nothing logged.</p>'}`).join('')}</div>`;
 }
 
 function rangeFor(key) {
@@ -89,8 +99,8 @@ route('report', {
   tab: 'more',
   render: ({ day = ymd() }) => {
     lastDoc = dailyDoc(day);
-    return `<div class="date-nav"><button class="icon-btn" data-act="rep-shift" data-n="-1" aria-label="Previous day">‹</button><label class="date-lbl"><b>Daily report</b><span>${mdy(day)}</span><input type="date" value="${day}" data-change="rep-pick" aria-label="Pick a date"></label><button class="icon-btn" data-act="rep-shift" data-n="1" aria-label="Next day">›</button></div>
-      ${exportBar()}${docHtml(lastDoc)}`;
+    return `${pageHead('Daily report')}<div class="day-head"><button class="icon-btn ghost" data-act="rep-shift" data-n="-1" aria-label="Previous day">‹</button><label class="day-title"><span class="eyebrow">Report for</span><b>${esc(parseYmd(day).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' }))}</b><input type="date" value="${day}" data-change="rep-pick" aria-label="Pick a date"></label><button class="icon-btn ghost" data-act="rep-shift" data-n="1" aria-label="Next day">›</button></div>
+      ${exportBar()}${docHtml(lastDoc, { head: false })}`;
   },
 });
 route('sheet', {
@@ -98,7 +108,7 @@ route('sheet', {
   render: ({ kind = 'meters', key = '30', from, to }) => {
     if (key !== 'custom') [from, to] = rangeFor(key);
     lastDoc = rangeDoc(kind, from, to);
-    return `<h1 class="scr-title">Spreadsheets</h1>
+    return `${pageHead('Spreadsheets')}
       <div class="seg">${[['meters', 'Meters'], ['checklist', 'Checklist'], ['boiler', 'Boiler log']].map(([k, l]) => `<button data-act="sh-kind" data-k="${k}" class="${kind === k ? 'on' : ''}">${l}</button>`).join('')}</div>
       <div class="seg wrap">${[['week', 'This week'], ['7', 'Last 7'], ['30', 'Last 30'], ['month', 'This month'], ['lastmonth', 'Last month'], ['all', 'All'], ['custom', 'Custom']].map(([k, l]) => `<button data-act="sh-key" data-k="${k}" class="${key === k ? 'on' : ''}">${l}</button>`).join('')}</div>
       ${key === 'custom' ? `<div class="grid2"><label>From<input type="date" value="${from}" data-change="sh-from"></label><label>To<input type="date" value="${to}" data-change="sh-to"></label></div>` : ''}
@@ -136,6 +146,7 @@ act({
 export function toCsv(doc) {
   const q = v => { const s = String(v ?? ''); return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
   const out = [[doc.title], [doc.subtitle || '']];
+  if (doc.summary) out.push([doc.summary.join(' · ')]);
   doc.sections.forEach(s => { out.push([]); if (s.heading) out.push([s.heading]); out.push(s.cols.map(c => c.label)); s.rows.forEach(r => out.push(r)); });
   return '﻿' + out.map(r => r.map(q).join(',')).join('\r\n');
 }
@@ -152,48 +163,66 @@ function wrap(ctx, text, w) {
   if (line) lines.push(line.trimEnd());
   return lines.length ? lines : [''];
 }
+const LOGO = new Image(); LOGO.src = 'icon-192.png';
+const NAVY = '#1C3557', INK = '#16202B', MUTED = '#667085', LINE = '#E1E5EA', ZEBRA = '#F7F8F6', FLAG_BG = '#FFE9BF', FLAG_INK = '#8A4B00';
+
 export function renderPages(doc) {
   const pages = []; let ctx, y;
-  const fs = 30, lh = 38, pad = 12;
+  const fs = 29, lh = 38, pad = 14, BAND = 170;
   const newPage = () => {
     const c = document.createElement('canvas'); c.width = PW; c.height = PH; pages.push(c);
     ctx = c.getContext('2d'); ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, PW, PH); ctx.textBaseline = 'top';
-    ctx.fillStyle = '#1F3A5F'; ctx.font = `700 46px ${FONT}`; ctx.fillText(doc.title, M, M - 30);
-    ctx.fillStyle = '#4A5568'; ctx.font = `28px ${FONT}`; ctx.fillText(doc.subtitle || '', M, M + 28);
-    y = M + 90;
+    ctx.fillStyle = NAVY; ctx.fillRect(0, 0, PW, BAND);
+    let tx = M; if (LOGO.complete && LOGO.naturalWidth) { ctx.drawImage(LOGO, M, 35, 100, 100); tx = M + 130; }
+    ctx.fillStyle = '#fff'; ctx.font = `700 50px ${FONT}`; ctx.fillText(doc.title, tx, 40);
+    ctx.fillStyle = '#C9D6E8'; ctx.font = `30px ${FONT}`; ctx.fillText(doc.subtitle || '', tx, 104);
+    ctx.fillStyle = '#E07B00'; ctx.fillRect(0, BAND, PW, 6);
+    y = BAND + 50;
+    if (pages.length === 1 && doc.summary) {
+      ctx.font = `600 28px ${FONT}`; let x = M;
+      doc.summary.forEach(t => { const w = ctx.measureText(t).width + 40, warn = /to check/.test(t) && !/^No /.test(t);
+        ctx.fillStyle = warn ? FLAG_BG : '#EDF1F6'; roundRect(ctx, x, y, w, 52, 26); ctx.fill();
+        ctx.fillStyle = warn ? FLAG_INK : NAVY; ctx.fillText(t, x + 20, y + 12); x += w + 16; });
+      y += 90;
+    }
   };
   newPage();
   for (const s of doc.sections) {
     const tw = PW - 2 * M, wsum = s.cols.reduce((a, c) => a + c.w, 0), cw = s.cols.map(c => c.w / wsum * tw);
     const header = () => {
-      ctx.font = `700 ${fs - 4}px ${FONT}`;
-      const hl = s.cols.map((c, i) => wrap(ctx, c.label, cw[i] - 2 * pad)), h = Math.max(...hl.map(l => l.length)) * (lh - 4) + 2 * pad;
-      ctx.fillStyle = '#E8EDF4'; ctx.fillRect(M, y, tw, h); ctx.fillStyle = '#1F3A5F';
-      let x = M; hl.forEach((l, i) => { l.forEach((t, k) => ctx.fillText(t, s.cols[i].align === 'r' ? x + cw[i] - pad - ctx.measureText(t).width : x + pad, y + pad + k * (lh - 4))); x += cw[i]; });
-      y += h;
+      ctx.font = `700 ${fs - 5}px ${FONT}`;
+      const hl = s.cols.map((c, i) => wrap(ctx, c.label.toUpperCase(), cw[i] - 2 * pad)), h = Math.max(...hl.map(l => l.length)) * (lh - 6) + 2 * pad;
+      ctx.fillStyle = MUTED;
+      let x = M; hl.forEach((l, i) => { l.forEach((t, k) => ctx.fillText(t, s.cols[i].align === 'r' ? x + cw[i] - pad - ctx.measureText(t).width : x + pad, y + pad + k * (lh - 6))); x += cw[i]; });
+      y += h; ctx.fillStyle = NAVY; ctx.fillRect(M, y - 3, tw, 3);
     };
-    if (y > PH - M - 200) newPage();
-    if (s.heading) { ctx.fillStyle = '#1F3A5F'; ctx.font = `700 34px ${FONT}`; ctx.fillText(s.heading, M, y); y += 52; }
-    if (!s.rows.length) { ctx.fillStyle = '#6B7686'; ctx.font = `italic ${fs}px ${FONT}`; ctx.fillText('Nothing logged.', M, y); y += lh + 24; continue; }
+    if (y > PH - M - 220) newPage();
+    if (s.heading) { ctx.fillStyle = NAVY; ctx.font = `700 34px ${FONT}`; ctx.fillText(s.heading, M, y); y += 54; }
+    if (!s.rows.length) { ctx.fillStyle = MUTED; ctx.font = `italic ${fs}px ${FONT}`; ctx.fillText('Nothing logged.', M, y); y += lh + 30; continue; }
     header();
     s.rows.forEach((r, ri) => {
-      ctx.font = `${fs}px ${FONT}`;
+      const total = s.totalRow && ri === s.rows.length - 1;
+      ctx.font = `${total ? '700 ' : ''}${fs}px ${FONT}`;
       const cl = r.map((c, i) => wrap(ctx, c, cw[i] - 2 * pad)), h = Math.max(...cl.map(l => l.length)) * lh + 2 * pad - 8;
-      if (y + h > PH - M) { newPage(); if (s.heading) { ctx.fillStyle = '#1F3A5F'; ctx.font = `700 30px ${FONT}`; ctx.fillText(s.heading + ' (cont.)', M, y); y += 46; } header(); ctx.font = `${fs}px ${FONT}`; }
-      const flag = s.flagRows && s.flagRows.has(ri);
-      if (flag) { ctx.fillStyle = '#FFF4DC'; ctx.fillRect(M, y, tw, h); } else if (ri % 2) { ctx.fillStyle = '#F6F8FB'; ctx.fillRect(M, y, tw, h); }
-      ctx.fillStyle = '#1A202C';
-      let x = M; cl.forEach((l, i) => { l.forEach((t, k) => ctx.fillText(t, s.cols[i].align === 'r' ? x + cw[i] - pad - ctx.measureText(t).width : x + pad, y + pad + k * lh)); x += cw[i]; });
-      ctx.strokeStyle = '#D5DCE6'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(M, y + h); ctx.lineTo(M + tw, y + h); ctx.stroke();
+      if (y + h > PH - M) { newPage(); if (s.heading) { ctx.fillStyle = NAVY; ctx.font = `700 30px ${FONT}`; ctx.fillText(s.heading + ' (continued)', M, y); y += 48; } header(); ctx.font = `${total ? '700 ' : ''}${fs}px ${FONT}`; }
+      if (ri % 2 && !total) { ctx.fillStyle = ZEBRA; ctx.fillRect(M, y, tw, h); }
+      let x = M;
+      cl.forEach((l, i) => {
+        const flag = s.flagCells && s.flagCells.has(`${ri}:${i}`);
+        if (flag) { ctx.fillStyle = FLAG_BG; ctx.fillRect(x + 2, y + 2, cw[i] - 4, h - 4); }
+        ctx.fillStyle = flag ? FLAG_INK : INK; ctx.font = `${flag || total ? '700 ' : ''}${fs}px ${FONT}`;
+        l.forEach((t, k) => ctx.fillText(t, s.cols[i].align === 'r' ? x + cw[i] - pad - ctx.measureText(t).width : x + pad, y + pad + k * lh)); x += cw[i]; });
+      ctx.strokeStyle = total ? NAVY : LINE; ctx.lineWidth = total ? 3 : 2; ctx.beginPath(); ctx.moveTo(M, total ? y : y + h); ctx.lineTo(M + tw, total ? y : y + h); ctx.stroke();
       y += h;
     });
-    y += 40;
+    y += 44;
   }
-  const stamp = 'Generated ' + new Date().toLocaleString('en-US', { hourCycle: 'h23' });
-  pages.forEach((c, i) => { const x = c.getContext('2d'); x.fillStyle = '#6B7686'; x.font = `24px ${FONT}`; x.textBaseline = 'alphabetic';
+  const stamp = 'NWH Log · generated ' + new Date().toLocaleString('en-US', { hourCycle: 'h23' });
+  pages.forEach((c, i) => { const x = c.getContext('2d'); x.fillStyle = MUTED; x.font = `24px ${FONT}`; x.textBaseline = 'alphabetic';
     x.fillText(stamp, M, PH - 50); const t = `Page ${i + 1} of ${pages.length}`; x.fillText(t, PW - M - x.measureText(t).width, PH - 50); });
   return pages;
 }
+function roundRect(c, x, y, w, h, r) { c.beginPath(); c.moveTo(x + r, y); c.arcTo(x + w, y, x + w, y + h, r); c.arcTo(x + w, y + h, x, y + h, r); c.arcTo(x, y + h, x, y, r); c.arcTo(x, y, x + w, y, r); c.closePath(); }
 
 /* ---------- minimal PDF: one JPEG image per landscape letter page ---------- */
 export function toPdf(pages) {

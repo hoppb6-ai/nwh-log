@@ -21,7 +21,7 @@ function calendar(month) {
   return `<div class="card cal"><div class="cal-nav"><button class="icon-btn" data-act="cal-month" data-n="-1" aria-label="Previous month">‹</button>
     <h2>${first.toLocaleDateString('en-US', { month: 'long', year: 'numeric' })}</h2><button class="icon-btn" data-act="cal-month" data-n="1" aria-label="Next month">›</button></div>
     <div class="cal-grid">${head}${cells.join('')}</div>
-    <div class="legend"><span><i class="full"></i>All done</span><span><i class="part"></i>Partly done</span><span><i class="run"></i>Procedure</span><span><i class="flag">!</i>Check reading</span></div></div>`;
+    <div class="legend"><span><i class="full"></i>All done</span><span><i class="part"></i>Partly done</span><span><i class="run"></i>Procedure run</span><span><i class="flag">!</i>Reading to check</span></div></div>`;
 }
 
 function meterHistory(id) {
@@ -39,15 +39,14 @@ function checks() {
   const f = allFlags(), byDay = {};
   f.forEach(x => (byDay[x.day] = byDay[x.day] || []).push(x));
   return `<div class="card"><h2>Readings to check</h2><p class="muted small">Lower than the previous reading, more run time than clock time, read dates out of order, or much more usage than normal for the time between reads. Open a reading to fix it, or mark it as checked.</p></div>
-    ${f.length ? Object.entries(byDay).map(([day, l]) => `<div class="card"><h3>Log day ${mdy(day)}</h3>${l.map(x => `<button class="row" data-act="hist-open" data-day="${x.day}" data-id="${x.id}"><span class="lbl"><b>${esc(x.label)}</b>${x.flags.map(t => `<small class="warn">! ${esc(t)}</small>`).join('')}</span><span class="chev">›</span></button>`).join('')}</div>`).join('') : '<div class="card"><p class="ok-t">✓ Nothing to check</p></div>'}`;
+    ${f.length ? Object.entries(byDay).map(([day, l]) => `<div class="card"><h3>Log day ${mdy(day)}</h3>${l.map(x => `<button class="row" data-act="hist-open" data-day="${x.day}" data-id="${x.id}"><span class="lbl"><b>${esc(x.label)}</b>${x.flags.map(t => `<small class="warn">${esc(t)}</small>`).join('')}</span><span class="chev">›</span></button>`).join('')}</div>`).join('') : '<div class="card"><p class="ok-t">✓ Nothing to check</p></div>'}`;
 }
 
 route('history', {
   tab: 'history',
   render: ({ view = 'cal', month = ymd().slice(0, 7), meter }) => {
     const n = allFlags().length;
-    return `<h1 class="scr-title">History</h1>
-      <div class="seg"><button data-act="hist-view" data-v="cal" class="${view === 'cal' ? 'on' : ''}">Calendar</button><button data-act="hist-view" data-v="meters" class="${view === 'meters' ? 'on' : ''}">Meters</button>
+    return `<div class="seg"><button data-act="hist-view" data-v="cal" class="${view === 'cal' ? 'on' : ''}">Calendar</button><button data-act="hist-view" data-v="meters" class="${view === 'meters' ? 'on' : ''}">Meters</button>
         <button data-act="hist-view" data-v="checks" class="${view === 'checks' ? 'on' : ''}">Checks${n ? ` <span class="badge">${n}</span>` : ''}</button></div>
       ${view === 'cal' ? calendar(month) : view === 'meters' ? meterHistory(meter) : checks()}`;
   },

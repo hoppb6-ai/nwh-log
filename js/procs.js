@@ -1,7 +1,7 @@
 // Equipment procedures: plant startup/shutdown chains, step-by-step runs with time stamps, editing and history.
 import { S, update } from './store.js';
-import { route, act, go, render, cur } from './ui.js';
-import { $, esc, uid, ymd, mdy, nowHM, fmtNum, clone, toast, haptic, openSheet, closeSheet } from './util.js';
+import { route, act, go, render, cur, pageHead } from './ui.js';
+import { $, esc, uid, ymd, md, mdy, nowHM, fmtNum, clone, toast, haptic, openSheet, closeSheet } from './util.js';
 import { blowNow, latest, logBlow, wheelSvg } from './boiler.js';
 
 const EQUIP = [{ id: 'b1', name: 'Boiler 1' }, { id: 'scr', name: 'Scrubber' }];
@@ -48,21 +48,26 @@ const setRun = r => update(s => { s.activeRun = r; });
 export function activeRunCard() {
   const r = run(); if (!r) return '';
   const n = r.steps.filter(s => s.done).length;
-  return `<button class="card run-card" data-act="run-open"><b>▶ In progress: ${esc(runName(r))}</b><small>Started ${when(r.started)} · ${n}/${r.steps.length} steps</small><span class="chev">›</span></button>`;
+  return `<button class="strip run" data-act="run-open"><span class="live" aria-hidden="true"></span>
+    <span><b>${esc(runName(r).replace(/ \(.*\)$/, ''))}</b><small>In progress · ${n}/${r.steps.length} steps · since ${md(r.started.date)} ${esc(r.started.time)}</small></span><span class="strip-act">Resume</span></button>`;
 }
 
 /* ---------- home ---------- */
+const POWER = '<svg viewBox="0 0 24 24" class="ico" aria-hidden="true"><path d="M12 3v9"/><path d="M6.3 7.3a8 8 0 1011.4 0"/></svg>';
 route('procs', {
   tab: 'procs',
   render: () => {
     const last = id => S().runs.filter(x => x.pid === id).slice(-1)[0];
-    return `<h1 class="scr-title">Procedures</h1>${activeRunCard()}
-      <div class="card"><h2>Plant</h2>${Object.entries(CHAINS).map(([k, c]) => `<button class="big-row" data-act="run-start" data-id="${k}">${k === 'plant-startup' ? '⏻' : '⏼'} ${esc(c.name)}${last(k) ? `<small>last ${mdy(last(k).date)} ${esc(last(k).time)}</small>` : ''}</button>`).join('')}
-        <p class="muted small">Runs both procedures in order as one logged run.</p></div>
-      ${EQUIP.map(e => `<div class="card"><h2>${e.name}</h2>${Object.keys(KIND).map(k => { const id = `eq-${e.id}-${k}`, p = proc(id), l = last(id);
-        return `<div class="proc-row"><div><b>${KIND[k]}</b><small class="muted">${p.steps.length} steps · ${l ? 'last ' + mdy(l.date) + ' ' + esc(l.time) : 'never run'}</small></div>
-          <button class="small" data-act="run-start" data-id="${id}">▶ Run</button><button class="small secondary" data-act="proc-edit" data-id="${id}">Edit</button></div>`; }).join('')}</div>`).join('')}
-      <div class="card"><h2>History</h2>${S().runs.length ? S().runs.slice(-15).reverse().map(r => `<button class="row" data-act="run-view" data-id="${esc(r.id)}"><span class="lbl">${esc(r.name)}<small>${esc(r.summary || '')}</small></span><span class="time">${mdy(r.date)} ${esc(r.time)}</span></button>`).join('') : '<p class="muted">No runs logged yet.</p>'}</div>`;
+    const lastTxt = id => { const l = last(id); return l ? `Last run ${md(l.date)} ${esc(l.time)}` : 'Never run'; };
+    return `${activeRunCard()}
+      <div class="sec-head"><h2>Plant</h2></div>
+      ${Object.entries(CHAINS).map(([k, c]) => `<button class="card action${k === 'plant-shutdown' ? ' off' : ''}" data-act="run-start" data-id="${k}">
+        <span class="action-ico">${POWER}</span><span class="lbl"><b>${esc(c.name.replace(/ \(.*\)/, ''))}</b><small>${esc(c.name.match(/\((.*)\)/)[1])} · ${lastTxt(k)}</small></span><span class="chev">›</span></button>`).join('')}
+      ${EQUIP.map(e => `<div class="sec-head"><h2>${e.name}</h2></div><div class="card list">${Object.keys(KIND).map(k => { const id = `eq-${e.id}-${k}`, p = proc(id);
+        return `<div class="proc-row"><div class="lbl"><b>${KIND[k]}</b><small>${p.steps.length} steps · ${lastTxt(id)}</small></div>
+          <button class="small secondary" data-act="proc-edit" data-id="${id}">Edit</button><button class="small" data-act="run-start" data-id="${id}">Run</button></div>`; }).join('')}</div>`).join('')}
+      <div class="sec-head"><h2>History</h2></div>
+      <div class="card list">${S().runs.length ? S().runs.slice(-15).reverse().map(r => `<button class="hrow" data-act="run-view" data-id="${esc(r.id)}"><span class="lbl"><b>${esc(r.name)}</b><small>${esc(r.summary || '')}</small></span><span class="stamp">${md(r.date)}<br>${esc(r.time)}</span></button>`).join('') : '<p class="muted pad">No runs logged yet.</p>'}</div>`;
   },
 });
 
@@ -118,7 +123,7 @@ route('run', {
     const r = run();
     if (!r) return '<p class="muted">No procedure in progress.</p><button data-act="go" data-to="procs">Back</button>';
     const cur = r.steps.findIndex(s => !s.done), n = r.steps.filter(s => s.done).length, chain = (r.secs || []).length > 1;
-    return `<h1 class="scr-title">${esc(runName(r))}</h1><div class="bar"><i style="width:${Math.round(n / r.steps.length * 100)}%"></i></div>
+    return `${pageHead(esc(runName(r)))}<div class="bar"><i style="width:${Math.round(n / r.steps.length * 100)}%"></i></div>
       <p class="muted">Started ${when(r.started)} · ${n}/${r.steps.length} steps</p>
       ${r.steps.map((s, i) => `${chain && (!i || r.steps[i - 1].sec !== s.sec) ? `<h3 class="sec">${esc(procName(s.sec))}</h3>` : ''}
         <div class="card step${s.done ? ' done' : ''}${i === cur ? ' cur' : ''}" data-i="${i}"><div class="step-h"><span class="num">${s.done ? '✓' : i + 1}</span><b>${esc(s.text)}</b><span class="time">${s.done ? esc(s.done.time) : ''}</span></div>
@@ -224,7 +229,7 @@ route('procEdit', {
     const T = s => s.type === 'tempgate' ? `🌡 Waits for temp ≥ <input type="number" inputmode="numeric" value="${s.min || 650}" data-change="pe-min" data-i="${draft.steps.indexOf(s)}" aria-label="Gate temp">`
       : s.type === 'yn' ? '❓ Yes / No answer' : s.type === 'blowoff' ? '🔧 Checks the blow-off is closed'
       : s.type === 'timer' ? `⏱ Timer <input type="number" inputmode="numeric" value="${s.min || 10}" data-change="pe-min" data-i="${draft.steps.indexOf(s)}" aria-label="Minutes"> min` : '⏱ Unlocks after the timer';
-    return `<h1 class="scr-title">Edit: ${esc(procName(id))}</h1>
+    return `${pageHead('Edit steps', esc(procName(id)))}
       ${draft.steps.map((s, i) => `<div class="card step-ed"><div class="step-h"><span class="num">${i + 1}</span><textarea rows="2" data-change="pe-text" data-i="${i}" aria-label="Step ${i + 1}">${esc(s.text)}</textarea></div>
         ${s.type ? `<small class="muted">${T(s)}</small>` : ''}
         <input value="${esc(s.caution || '')}" placeholder="⚠ Caution (optional)" data-change="pe-caution" data-i="${i}" aria-label="Caution">

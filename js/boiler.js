@@ -1,7 +1,7 @@
 // Boiler status: blow-off valve handwheel, boiler readings (pressure / temp / feed / status) and fan speed.
 import { S, update } from './store.js';
 import { route, act, render } from './ui.js';
-import { $, esc, uid, ymd, md, mdy, nowHM, fmtNum, openSheet, closeSheet, toast, haptic } from './util.js';
+import { $, esc, uid, ymd, md, mdy, nowHM, fmtNum, stampMs, openSheet, closeSheet, toast, haptic } from './util.js';
 import { timeField, readTime } from './fields.js';
 
 export const STATUSES = ['Running', 'Banked', 'Off', 'Alarm'];
@@ -43,37 +43,50 @@ export function wheelSvg(clock, valve, size) {
 }
 
 function blowCard() {
-  const c = blowNow(), hist = S().blowoff.slice(-5).reverse();
-  return `<div class="card"><div class="card-head"><h2>Blow-off valve</h2></div>
-    <button class="bo-main" data-act="blow-edit">${wheelSvg(c ? c.clock : 12, c && c.valve, 104)}
-      <span><b class="${c && c.valve === 'Open' ? 'amb-t' : 'ok-t'}">${c ? (c.valve === 'Open' ? '◯ OPEN' : '● Closed') : 'Not set'}</b>
-      ${c ? `<small>Marked spoke at ${c.clock} o'clock</small><small>Since ${mdy(c.date)} ${esc(c.time)}</small>${c.note ? `<small class="note">${esc(c.note)}</small>` : ''}` : '<small>Tap to log</small>'}</span><span class="chev">›</span></button>
-    ${hist.length > 1 ? `<details><summary>Recent changes</summary>${hist.map(r => `<div class="hist"><span>${stamp(r)}</span><b>${esc(r.valve)}</b><span>${r.clock} o'clock</span></div>`).join('')}</details>` : ''}</div>`;
+  const c = blowNow(), hist = S().blowoff.slice(-6).reverse(), open = c && c.valve === 'Open';
+  return `<button class="card bo-card${open ? ' open' : c ? ' closed' : ''}" data-act="blow-edit">
+      <div class="bo-wheel">${wheelSvg(c ? c.clock : 12, c && c.valve, 132)}</div>
+      <div class="bo-info"><span class="eyebrow">Blow-off valve</span><b class="bo-state">${c ? (open ? 'Open' : 'Closed') : 'Not set'}</b>
+        ${c ? `<small>Marked spoke at ${c.clock} o'clock</small><small>Since ${md(c.date)} ${esc(c.time)}</small>${c.note ? `<small class="note">${esc(c.note)}</small>` : ''}` : '<small>Tap to log the valve</small>'}
+        <span class="link-like">Log a change ›</span></div></button>
+    ${hist.length > 1 ? `<details class="card details"><summary>Blow-off history</summary>${hist.map(r => `<div class="hist"><span>${stamp(r)}</span><span><b>${esc(r.valve)}</b> · ${r.clock} o'clock</span></div>`).join('')}</details>` : ''}`;
+}
+
+/** Tiny trend line of the last 24 h of a field (needs 2+ points). */
+function spark(b, f) {
+  const since = Date.now() - 864e5, pts = sorted(S().boilerLog.filter(r => r.b === b && r[f] != null))
+    .map(r => ({ t: stampMs(r.date, r.time), v: Number(r[f]) })).filter(p => p.t != null && p.t >= since);
+  if (pts.length < 2) return '';
+  const t0 = pts[0].t, t1 = pts[pts.length - 1].t || t0 + 1, lo = Math.min(...pts.map(p => p.v)), hi = Math.max(...pts.map(p => p.v));
+  const x = t => ((t - t0) / Math.max(1, t1 - t0) * 96 + 2).toFixed(1), y = v => (hi === lo ? 14 : 26 - (v - lo) / (hi - lo) * 24).toFixed(1);
+  return `<svg class="spark" viewBox="0 0 100 28" preserveAspectRatio="none" aria-hidden="true"><polyline points="${pts.map(p => x(p.t) + ',' + y(p.v)).join(' ')}"/></svg>`;
 }
 
 function readingTile(b, f, label, unit) {
-  const r = latest(b, f);
-  return `<div class="tile ${r ? level(f, r[f]) : ''}"><small>${label}</small><b>${r ? fmtNum(r[f], f === 'feed' ? 1 : 0) : '—'}<span class="u">${esc(unit)}</span></b><small>${r ? stamp(r) : ''}</small></div>`;
+  const r = latest(b, f), lv = r ? level(f, r[f]) : '';
+  return `<div class="tile ${lv}"><small>${label}</small><b>${r ? fmtNum(r[f], f === 'feed' ? 1 : 0) : '—'}<span class="u">${esc(unit)}</span></b>${spark(b, f)}<small>${r ? stamp(r) : 'No reading'}</small></div>`;
 }
 
 function boilerCard(b) {
   const U = S().settings.units, st = latest(b.id, 'status');
   const recent = sorted(S().boilerLog.filter(r => r.b === b.id)).slice(-6).reverse();
-  return `<div class="card"><div class="card-head"><h2>${esc(b.name)}</h2><span class="muted">${esc(b.fuel || '')}</span></div>
-    <div class="status-row">${STATUSES.map(s => `<button class="st st-${s}${st && st.status === s ? ' on' : ''}" data-act="bs-status" data-b="${b.id}" data-s="${s}">${s}</button>`).join('')}</div>
+  return `<div class="sec-head"><h2>${esc(b.name)}</h2><span class="count">${esc(b.fuel || '')}</span>${st ? `<span class="status-tag st-${st.status}">${esc(st.status)}</span>` : ''}</div>
+    <div class="card"><div class="status-row" role="group" aria-label="${esc(b.name)} status">${STATUSES.map(s => `<button class="st st-${s}${st && st.status === s ? ' on' : ''}" data-act="bs-status" data-b="${b.id}" data-s="${s}" aria-pressed="${!!(st && st.status === s)}">${s}</button>`).join('')}</div>
     <div class="tiles">${readingTile(b.id, 'press', 'Pressure', U.press)}${readingTile(b.id, 'temp', 'Temp', U.temp)}${readingTile(b.id, 'feed', 'Feed', U.feed)}</div>
-    <button data-act="bs-log" data-b="${b.id}">Log readings</button>
+    <button class="secondary wide" data-act="bs-log" data-b="${b.id}">＋ Log readings</button>
     ${recent.length ? `<details><summary>Recent readings</summary>${recent.map(r => `<button class="hist" data-act="bs-edit" data-id="${r.id}"><span>${stamp(r)}</span><span>${[r.press != null && `${fmtNum(r.press)} ${esc(U.press)}`, r.temp != null && `${fmtNum(r.temp)}${esc(U.temp)}`, r.feed != null && `${fmtNum(r.feed, 1)}${esc(U.feed)}`, r.status].filter(Boolean).join(' · ')}</span></button>`).join('')}</details>` : ''}</div>`;
 }
 
 function fanCard() {
   const last = k => sorted(S().fan.filter(r => r.kind === k)).pop();
-  return `<div class="card"><div class="card-head"><h2>Fan speed</h2><span class="muted">last settings</span></div>
+  return `<div class="sec-head"><h2>Fan speed</h2><span class="count">last settings</span></div>
     <div class="tiles two">${Object.entries(FAN).map(([k, t]) => { const r = last(k);
-      return `<button class="tile" data-act="fan-edit" data-k="${k}"><small>${t}</small><b>${r ? fmtNum(r.hz, 2) : '—'}<span class="u">Hz</span></b><small>${r ? (r.note ? esc(r.note) : stamp(r)) : 'Tap to set'}</small></button>`; }).join('')}</div></div>`;
+      return `<button class="tile card-tile" data-act="fan-edit" data-k="${k}"><small>${t}</small><b>${r ? fmtNum(r.hz, 2) : '—'}<span class="u">Hz</span></b>${fanArc(r ? r.hz : 0)}<small>${r ? (r.note ? esc(r.note) : stamp(r)) : 'Tap to set'}</small></button>`; }).join('')}</div>`;
 }
+const fanArc = hz => { const f = Math.max(0, Math.min(1, (Number(hz) || 0) / FAN_MAX)), L = 125.7;
+  return `<svg class="arc" viewBox="0 0 100 54" aria-hidden="true"><path d="M10 50a40 40 0 0180 0" class="arc-bg"/><path d="M10 50a40 40 0 0180 0" class="arc-fg" stroke-dasharray="${(f * L).toFixed(1)} ${L}"/></svg>`; };
 
-route('boiler', { tab: 'boiler', render: () => `<h1 class="scr-title">Boiler status</h1>${blowCard()}${boilers().map(boilerCard).join('')}${fanCard()}` });
+route('boiler', { tab: 'boiler', render: () => `${blowCard()}${boilers().map(boilerCard).join('')}${fanCard()}` });
 
 /* ---------- blow-off sheet ---------- */
 let blow = null;

@@ -1,6 +1,7 @@
 // Start-up: load data, lock screen, tabs, auto-lock, service worker.
-import { loadState, requestPersist, S, VERSION } from './store.js';
-import { initEvents, go, render, act, cur } from './ui.js';
+import { loadState, requestPersist, S, onChange } from './store.js';
+import { initEvents, go, render, act, cur, onRender } from './ui.js';
+import { backupState } from './today.js';
 import { $ } from './util.js';
 import { hasPin, pinDecided, showLock } from './pin.js';
 import { applyTheme } from './theme.js';
@@ -23,7 +24,8 @@ act({ tab: el => go(el.dataset.tab, {}, { replace: true }), 'lock-now': () => ha
 
 async function start() {
   loadState(); applyTheme(); initEvents();
-  $('#ver').textContent = VERSION;
+  const hdr = () => { const st = backupState(), d = $('#hdrBackup .hdr-dot'); d.hidden = !st; d.classList.toggle('warn', st === 'urgent'); $('#hdrBackup').setAttribute('aria-label', st ? 'Save backup (due)' : 'Save backup'); };
+  onRender(hdr); onChange(hdr);
   go('today', {}, { replace: true });
   if (!pinDecided()) await lock('setup');
   else if (hasPin()) await lock('unlock');

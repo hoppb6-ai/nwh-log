@@ -1,6 +1,6 @@
 // More: backup & restore, reports, settings (checklist, meters, boilers, limits, PIN, display) and about.
 import { S, update, getMeta, setMeta, backupBlob, backupName, parseBackup, replaceState, listSnapshots, getSnapshot, summarize, unsavedChanges, VERSION, requestPersist } from './store.js';
-import { route, act, go, render } from './ui.js';
+import { route, act, go, render, pageHead } from './ui.js';
 import { $, esc, mdy, uid, shareFiles, pickFile, openSheet, closeSheet, toast } from './util.js';
 import { hasPin, showLock, clearPin, checkPin } from './pin.js';
 import { applyTheme } from './theme.js';
@@ -10,18 +10,17 @@ route('more', {
   tab: 'more',
   render: () => {
     const m = getMeta();
-    return `<h1 class="scr-title">More</h1>
-      <div class="card"><h2>Backup</h2>
+    return `<div class="sec-head"><h2>Backup</h2></div><div class="card">
         <p>Last backup file: <b>${m.lastBackupAt ? new Date(m.lastBackupAt).toLocaleString('en-US', { hourCycle: 'h23' }) : 'never'}</b>${unsavedChanges() ? '<br><span class="amb-t">Changes since then are only on this phone.</span>' : m.lastBackupAt ? '<br><span class="ok-t">✓ Up to date</span>' : ''}</p>
         <button data-act="backup-save">Save backup file</button>
         <p class="muted small">Choose <b>Save to Files</b> → iCloud Drive in the share sheet. That copy survives a lost or reset phone.</p>
         <div class="btn-row"><button class="secondary" data-act="restore-file">Restore from file…</button><button class="secondary" data-act="snaps-open">Automatic snapshots…</button></div></div>
-      <div class="card"><h2>Reports</h2><div class="btn-row"><button class="secondary" data-act="report-open">Daily report</button><button class="secondary" data-act="go" data-to="sheet">Spreadsheets</button></div></div>
-      <div class="card"><h2>Settings</h2>
+      <div class="sec-head"><h2>Reports</h2></div><div class="card"><div class="btn-row tight"><button class="secondary" data-act="report-open">Daily report</button><button class="secondary" data-act="go" data-to="sheet">Spreadsheets</button></div></div>
+      <div class="sec-head"><h2>Settings</h2></div><div class="card list">
         <button class="row" data-act="go" data-to="setChecklist"><span class="lbl">Checklist & meters</span><span class="chev">›</span></button>
         <button class="row" data-act="go" data-to="setBoilers"><span class="lbl">Boilers, units & limits</span><span class="chev">›</span></button>
         <button class="row" data-act="go" data-to="setGeneral"><span class="lbl">PIN, lock & display</span><span class="chev">›</span></button></div>
-      <p class="muted small center" id="about">NWH Log ${VERSION} · data stays on this phone<br><span id="persistState"></span></p>`;
+      <div class="about"><img src="icon-192.png" alt="" width="44" height="44"><div><b>NWH Log ${VERSION}</b><small>Everything stays on this phone</small><small id="persistState"></small></div></div>`;
   },
   after: async () => {
     const p = await requestPersist(), el = $('#persistState');
@@ -82,7 +81,7 @@ route('setChecklist', {
   tab: 'more',
   render: () => {
     const L = S().settings.checklist, order = S().settings.meterOrder;
-    return `<h1 class="scr-title">Checklist & meters</h1><div class="card"><h2>Checklist items</h2><p class="muted small">Order shown on Today. Meters are entered together, in the read order below.</p>
+    return `${pageHead('Checklist & meters')}<div class="card"><h2>Checklist items</h2><p class="muted small">Order shown on Today. Meters are entered together, in the read order below.</p>
       ${L.map((it, i) => `<div class="set-row"><input value="${esc(it.label)}" data-change="cl-label" data-i="${i}" aria-label="Item name">
         <div class="set-opts"><label class="toggle small"><input type="checkbox" data-change="cl-meter" data-i="${i}" ${it.meter ? 'checked' : ''}> Meter</label>
         ${it.meter ? `<label class="toggle small"><input type="checkbox" data-change="cl-hours" data-i="${i}" ${it.hours ? 'checked' : ''}> Hours</label>
@@ -111,7 +110,7 @@ route('setBoilers', {
   tab: 'more',
   render: () => {
     const st = S().settings, u = st.units, L = st.limits;
-    return `<h1 class="scr-title">Boilers, units & limits</h1>
+    return `${pageHead('Boilers, units & limits')}
       <div class="card"><h2>Boilers</h2>${st.boilers.map((b, i) => `<div class="grid2"><label>Name<input value="${esc(b.name)}" data-change="bo-name" data-i="${i}"></label><label>Fuel<input value="${esc(b.fuel || '')}" data-change="bo-fuel" data-i="${i}"></label></div>`).join('')}</div>
       <div class="card"><h2>Units</h2><div class="grid3"><label>Pressure<input value="${esc(u.press)}" data-change="unit" data-k="press"></label><label>Temp<input value="${esc(u.temp)}" data-change="unit" data-k="temp"></label><label>Feed<input value="${esc(u.feed)}" data-change="unit" data-k="feed"></label></div></div>
       <div class="card"><h2>Warning limits</h2><div class="grid2">
@@ -133,7 +132,7 @@ route('setGeneral', {
   tab: 'more',
   render: () => {
     const st = S().settings;
-    return `<h1 class="scr-title">PIN, lock & display</h1>
+    return `${pageHead('PIN, lock & display')}
       <div class="card"><h2>PIN</h2><p>${hasPin() ? '✓ A PIN is set.' : 'No PIN. Anyone with your unlocked phone can open the app.'}</p>
         <div class="btn-row"><button data-act="pin-set">${hasPin() ? 'Change PIN' : 'Set a PIN'}</button>${hasPin() ? '<button class="secondary" data-act="pin-off">Turn off PIN</button>' : ''}</div>
         <label>Lock after the app is in the background for<select data-change="lock-min">${[[1, '1 minute'], [5, '5 minutes'], [15, '15 minutes'], [60, '1 hour']].map(([v, l]) => `<option value="${v}" ${Number(st.lockMin) === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>

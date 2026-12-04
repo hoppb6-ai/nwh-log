@@ -2,7 +2,7 @@
 import { S, update, unsavedChanges, getMeta } from './store.js';
 import { meters, items, series, compare, meterDef, dayFlags } from './meters.js';
 import { route, act, go, render, cur } from './ui.js';
-import { $, esc, ymd, addDays, mdy, md, longDate, nowHM, normTime, fmtNum, openSheet, closeSheet, toast, haptic, decOf } from './util.js';
+import { $, esc, ymd, addDays, parseYmd, mdy, md, longDate, nowHM, normTime, fmtNum, openSheet, closeSheet, toast, haptic, decOf } from './util.js';
 import { activeRunCard } from './procs.js';
 import { timeField, readTime } from './fields.js';
 
@@ -26,61 +26,77 @@ export function progress(day) {
   return { done, total: its.length };
 }
 
-function backupBanner() {
+/** How overdue the backup is: null (fine), 'due' (changes > 1 day old) or 'urgent' (never, or 3+ days). */
+export function backupState() {
   const m = getMeta();
-  const hasData = Object.keys(S().days).length > 0;
-  if (!hasData || !unsavedChanges()) return '';
-  const since = m.lastBackupAt ? Math.floor((Date.now() - m.lastBackupAt) / 864e5) : null;
-  const urgent = since == null || since >= 3;
-  if (!urgent && since < 1) return '';
-  return `<div class="banner${urgent ? ' urgent' : ''}"><div><b>${since == null ? 'No backup saved yet' : `Last backup ${since} day${since === 1 ? '' : 's'} ago`}</b>
-    <small>Your log lives only on this phone. Save a backup file to iCloud Drive or Files.</small></div>
-    <button data-act="backup-save">Save backup</button></div>`;
+  if (!Object.keys(S().days).length || !unsavedChanges()) return null;
+  const since = m.lastBackupAt ? (Date.now() - m.lastBackupAt) / 864e5 : null;
+  if (since == null || since >= 3) return 'urgent';
+  return since >= 1 ? 'due' : null;
 }
 
-function plainRow(day, it, n) {
-  const r = item(day, it.id);
-  return `<div class="row chk${r.done ? ' done' : ''}">
-    <button class="check" data-act="chk-toggle" data-id="${it.id}" aria-pressed="${!!r.done}" aria-label="${esc(it.label)}">${r.done ? '✓' : ''}</button>
-    <button class="row-main" data-act="chk-edit" data-id="${it.id}"><span class="n">${n}.</span><span class="lbl">${esc(it.label)}${r.note ? `<small class="note">${esc(r.note)}</small>` : ''}</span>
-    <span class="time">${r.time ? esc(r.time) : r.done ? '' : '<i>--:--</i>'}</span></button></div>`;
+function backupStrip() {
+  const st = backupState(); if (!st) return '';
+  const m = getMeta(), days = m.lastBackupAt ? Math.floor((Date.now() - m.lastBackupAt) / 864e5) : null;
+  return `<button class="strip${st === 'urgent' ? ' warn' : ''}" data-act="backup-save">${ICON.cloud}
+    <span><b>${days == null ? 'No backup saved yet' : `Last backup ${days} day${days === 1 ? '' : 's'} ago`}</b><small>Your log is only on this phone</small></span><span class="strip-act">Save</span></button>`;
 }
 
-function meterRows(day) {
-  const ms = meters();
-  const doneN = ms.filter(m => item(day, m.id).value != null).length;
-  return `<div class="meter-block"><div class="mb-head"><b>Meter readings</b><span class="pill${doneN === ms.length ? ' ok' : ''}">${doneN}/${ms.length}</span>
-      ${doneN < ms.length ? `<button class="small" data-act="meter-seq">Enter readings ›</button>` : ''}</div>
-    ${ms.map(m => {
-      const r = item(day, m.id), c = compare(m.id, day);
-      return `<button class="row meter${c && c.flags.length ? ' flag' : ''}" data-act="meter-edit" data-id="${m.id}">
-        <span class="lbl">${esc(m.label)}${c ? `<small>${esc(c.text)}</small>` : r.note ? '' : '<small class="muted">Not read</small>'}${r.note ? `<small class="note">${esc(r.note)}</small>` : ''}
-        ${c && c.flags.length ? c.flags.map(f => `<small class="warn">! ${esc(f)}</small>`).join('') : ''}</span>
-        <span class="val">${r.value != null ? fmtNum(r.value, Math.max(m.dec || 0, decOf(r.value))) : '—'}${r.value != null && (r.time || r.readDate) ? `<small>${r.readDate ? md(r.readDate) + ' ' : ''}${esc(r.time || '')}</small>` : ''}</span></button>`;
-    }).join('')}</div>`;
+export const ICON = {
+  check: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>',
+  cloud: '<svg viewBox="0 0 24 24" class="ico" aria-hidden="true"><path d="M7 18a4.5 4.5 0 01-.6-8.96A6 6 0 0118 9a4 4 0 01-.5 9"/><path d="M12 12v8m0-8l-3 3m3-3l3 3"/></svg>',
+  play: '<svg viewBox="0 0 24 24" class="ico" aria-hidden="true"><path d="M8 5.5v13l10.5-6.5z" fill="currentColor" stroke="none"/></svg>',
+  doc: '<svg viewBox="0 0 24 24" class="ico" aria-hidden="true"><path d="M7 3h7l5 5v13H7z"/><path d="M14 3v5h5M10 13h6M10 17h6"/></svg>',
+};
+
+export function ring(done, total, size = 64) {
+  const C = 2 * Math.PI * 26, f = total ? done / total : 0;
+  return `<svg class="ring${f === 1 ? ' full' : ''}" width="${size}" height="${size}" viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="26" class="ring-bg"/>
+    <circle cx="32" cy="32" r="26" class="ring-fg" stroke-dasharray="${(f * C).toFixed(1)} ${C.toFixed(1)}" transform="rotate(-90 32 32)"/>
+    <text x="32" y="37" text-anchor="middle">${f === 1 ? '✓' : Math.round(f * 100) + '%'}</text></svg>`;
 }
+
+let popId = null; // item just checked, animated once
+function plainRow(day, it) {
+  const r = item(day, it.id), pop = popId === it.id && r.done;
+  return `<div class="item${r.done ? ' done' : ''}">
+    <button class="check${pop ? ' pop' : ''}" data-act="chk-toggle" data-id="${it.id}" aria-pressed="${!!r.done}" aria-label="${esc(it.label)}">${ICON.check}</button>
+    <button class="item-main" data-act="chk-edit" data-id="${it.id}"><span class="lbl">${esc(it.label)}${r.note ? `<small class="note">${esc(r.note)}</small>` : ''}</span>
+      ${r.time ? `<span class="stamp">${esc(r.time)}</span>` : ''}<span class="more" aria-hidden="true">›</span></button></div>`;
+}
+
+function meterRow(day, m) {
+  const r = item(day, m.id), c = compare(m.id, day), flag = c && c.flags.length;
+  return `<button class="mrow${flag ? ' flag' : ''}${r.value == null ? ' empty' : ''}" data-act="meter-edit" data-id="${m.id}">
+    <span class="lbl"><span class="name">${esc(m.label)}</span><small>${c ? esc(c.text) : r.note ? '' : 'Not read yet'}</small>${r.note ? `<small class="note">${esc(r.note)}</small>` : ''}
+      ${flag ? c.flags.map(f => `<small class="warn">${esc(f)}</small>`).join('') : ''}</span>
+    <span class="val"><b>${r.value != null ? fmtNum(r.value, Math.max(m.dec || 0, decOf(r.value))) : '—'}</b>${r.value != null && (r.time || r.readDate) ? `<small>${r.readDate ? md(r.readDate) + ' ' : ''}${esc(r.time || '')}</small>` : ''}</span></button>`;
+}
+
+const shortDate = day => parseYmd(day).toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric' });
 
 route('today', {
   tab: 'today',
   render: ({ day = ymd() }) => {
-    const p = progress(day), isToday = day === ymd();
-    let n = 0, metersShown = false;
-    const rows = items().map(it => {
-      if (it.meter) { if (metersShown) return ''; metersShown = true; n++; return meterRows(day); }
-      return plainRow(day, it, ++n);
-    }).join('');
-    const flags = dayFlags(day);
-    return `${backupBanner()}${activeRunCard()}
-      <div class="date-nav"><button class="icon-btn" data-act="day-shift" data-n="-1" aria-label="Previous day">‹</button>
-        <label class="date-lbl"><b>${isToday ? 'Today' : esc(longDate(day).split(',')[0])}</b><span>${mdy(day)}</span>
+    const isToday = day === ymd(), d = dayData(day), ms = meters(), plain = items().filter(i => !i.meter);
+    const cDone = plain.filter(i => d[i.id] && d[i.id].done).length, mDone = ms.filter(m => d[m.id] && d[m.id].value != null).length;
+    const flags = dayFlags(day), html = `${activeRunCard()}${backupStrip()}
+      <div class="day-head"><button class="icon-btn ghost" data-act="day-shift" data-n="-1" aria-label="Previous day">‹</button>
+        <label class="day-title"><span class="eyebrow">${isToday ? 'Today' : day < ymd() ? 'Past day' : 'Upcoming'}</span><b>${esc(shortDate(day))}</b>
           <input type="date" value="${day}" data-change="day-pick" aria-label="Pick a date"></label>
-        <button class="icon-btn" data-act="day-shift" data-n="1" aria-label="Next day">›</button>
-        ${isToday ? '' : '<button class="small secondary" data-act="day-today">Today</button>'}</div>
-      <div class="card"><div class="card-head"><h2>Daily checklist</h2><span class="pill${p.done === p.total ? ' ok' : ''}">${p.done}/${p.total}</span></div>
-        <div class="bar"><i style="width:${Math.round(p.done / Math.max(1, p.total) * 100)}%"></i></div>
-        ${flags.length ? `<p class="warn-box">! ${flags.length} reading${flags.length > 1 ? 's' : ''} need${flags.length > 1 ? '' : 's'} a look (shown below)</p>` : ''}
-        ${rows}</div>
-      <div class="btn-row"><button data-act="round-start">▶ Guided round</button><button class="secondary" data-act="report-open">Daily report</button></div>`;
+        <button class="icon-btn ghost" data-act="day-shift" data-n="1" aria-label="Next day">›</button></div>
+      ${isToday ? '' : '<button class="link-btn center-btn" data-act="day-today">Back to today</button>'}
+      <div class="card summary">${ring(cDone + mDone, plain.length + ms.length)}
+        <div><b>${cDone + mDone} of ${plain.length + ms.length} done</b><small>Checklist ${cDone}/${plain.length} · Meters ${mDone}/${ms.length}</small>
+        ${flags.length ? `<small class="warn">${flags.length} reading${flags.length > 1 ? 's' : ''} to check</small>` : ''}</div></div>
+      <section><div class="sec-head"><h2>Checklist</h2><span class="count">${cDone}/${plain.length}</span></div>
+        <div class="card list">${plain.map(it => plainRow(day, it)).join('')}</div></section>
+      <section><div class="sec-head"><h2>Meter readings</h2><span class="count">${mDone}/${ms.length}</span>
+        ${mDone < ms.length ? '<button class="small" data-act="meter-seq">Enter readings</button>' : ''}</div>
+        <div class="card list">${ms.map(m => meterRow(day, m)).join('')}</div></section>
+      <div class="btn-row"><button data-act="round-start">${ICON.play} Guided round</button><button class="secondary" data-act="report-open">${ICON.doc} Daily report</button></div>`;
+    popId = null;
+    return html;
   },
 });
 
@@ -93,6 +109,7 @@ act({
   'chk-toggle': el => {
     const day = today(), id = el.dataset.id, r = item(day, id);
     haptic();
+    popId = r.done ? null : id;
     setItem(day, id, r.done ? { done: false } : { done: true, time: r.time || (day === ymd() ? nowHM() : '') });
     render();
   },
@@ -163,7 +180,7 @@ function meterPreview() {
   if (raw === '') { $('#mPrev').innerHTML = ''; return; }
   const t = normTime($('#mTime') ? $('#mTime').value : '') || '';
   const c = compare(mctx.id, mctx.day, previewSeries(mctx.id, mctx.day, raw, readDateNow(), t));
-  $('#mPrev').innerHTML = c ? `<span>${esc(c.text)}</span>${c.flags.map(f => `<small class="warn">! ${esc(f)}</small>`).join('')}` : '';
+  $('#mPrev').innerHTML = c ? `<span>${esc(c.text)}</span>${c.flags.map(f => `<small class="warn">${esc(f)}</small>`).join('')}` : '';
 }
 /** Save the open meter sheet. Returns true when saved. `next` opens the following meter. */
 function saveMeter(next) {
@@ -219,7 +236,7 @@ route('round', {
       const flags = dayFlags(day);
       return `<div class="round"><h1>Round summary</h1><p class="muted">${esc(longDate(day))}</p>
         ${missed.length ? `<div class="card"><h3>Not done (${missed.length})</h3>${missed.map(m => `<button class="row" data-act="round-go" data-i="${st.indexOf(m)}">${esc(m.label)} ›</button>`).join('')}</div>` : '<div class="card ok-card"><h3>✓ Everything done</h3></div>'}
-        ${flags.length ? `<div class="card"><h3>Needs a look</h3>${flags.map(f => `<p class="warn">! ${esc(f.label)}: ${esc(f.text)}</p>`).join('')}</div>` : ''}
+        ${flags.length ? `<div class="card"><h3>Needs a look</h3>${flags.map(f => `<p class="warn">${esc(f.label)}: ${esc(f.text)}</p>`).join('')}</div>` : ''}
         <div class="btn-row"><button data-act="round-finish">Finish</button><button class="secondary" data-act="report-open-day" data-day="${day}">Daily report</button></div></div>`;
     }
     const it = st[i], r = item(day, it.id), c = it.meter ? compare(it.id, day) : null;
@@ -228,7 +245,7 @@ route('round', {
         <div class="bar"><i style="width:${Math.round(i / st.length * 100)}%"></i></div></div>
       <h1>${esc(it.label)}</h1>
       ${it.meter ? `<div class="prev">Previous: ${prev ? `<b>${fmtNum(prev.value, Math.max(it.dec || 0, decOf(prev.value)))}</b> <span>${mdy(prev.date)} ${esc(prev.time)}</span>` : 'none'}</div>
-        <div class="round-val">${r.value != null ? `<b>${fmtNum(r.value, Math.max(it.dec || 0, decOf(r.value)))}</b>${c ? `<small>${esc(c.text)}</small>${c.flags.map(f => `<small class="warn">! ${esc(f)}</small>`).join('')}` : ''}` : '<span class="muted">Not read yet</span>'}</div>
+        <div class="round-val">${r.value != null ? `<b>${fmtNum(r.value, Math.max(it.dec || 0, decOf(r.value)))}</b>${c ? `<small>${esc(c.text)}</small>${c.flags.map(f => `<small class="warn">${esc(f)}</small>`).join('')}` : ''}` : '<span class="muted">Not read yet</span>'}</div>
         <button class="big" data-act="round-meter" data-id="${it.id}">${r.value != null ? 'Change reading' : 'Enter reading'}</button>`
       : `<button class="big${r.done ? ' done' : ''}" data-act="round-check" data-id="${it.id}">${r.done ? `✓ Done ${esc(r.time || '')}` : 'Mark done'}</button>
         <button class="secondary" data-act="chk-edit-round" data-id="${it.id}">Add note / time</button>${r.note ? `<p class="note">${esc(r.note)}</p>` : ''}`}
