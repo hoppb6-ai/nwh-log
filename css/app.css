@@ -310,3 +310,32 @@ details[open] summary::after { transform: rotate(-90deg); }
   opacity: 0; pointer-events: none; transition: .2s; z-index: 200; max-width: 90vw; font-weight: 600; text-align: center; box-shadow: 0 6px 20px rgba(0, 0, 0, .25); }
 .toast.show { opacity: 1; transform: translate(-50%, 0); }
 @media (prefers-reduced-motion: reduce) { *, *::before { animation: none !important; transition: none !important; } }
+
+/* ---------- Water chemistry ---------- */
+i.chem { background: #2A9BB8; border-radius: 50% 50% 50% 0; transform: rotate(-45deg) scale(.9); }
+.chem-tile { min-height: 132px; }
+.chem-tile.span2 { grid-column: 1 / -1; }
+.chem-tile .tl { font-weight: 650; color: var(--text); font-size: 13.5px; }
+.chem-tile .tgt { font-size: 12.5px; }
+.chem-tile.ok { box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--ok) 35%, transparent); }
+.spark .band { fill: var(--ok); opacity: .14; }
+.adv { font-weight: 650; font-size: 13px; margin-top: 2px; }
+.adv.ok { color: var(--ok); } .adv.amb { color: var(--amb); } .adv.bad { color: var(--bad); }
+.adv.bad::before { content: "! "; font-weight: 800; }
+.chem-card { display: block; width: 100%; text-align: left; color: var(--text); background: var(--card); font-weight: 400; padding: 12px; }
+.chem-mini { display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; width: 100%; }
+.cm { background: var(--raise); border-radius: 10px; padding: 6px 6px 5px; text-align: center; min-width: 0; }
+.cm small { font-size: 11px; line-height: 1.15; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cm b { display: block; font-size: 17px; font-weight: 750; font-variant-numeric: tabular-nums; letter-spacing: -.02em; }
+.cm.amb { background: var(--amb-bg); } .cm.amb b { color: var(--amb); }
+.cm.bad { background: var(--bad-bg); } .cm.bad b { color: var(--bad); }
+.chem-foot { display: block; margin-top: 8px; font-size: 13.5px; color: var(--muted); }
+.hrow .chem-mini .cm { padding: 4px 2px; } .hrow .chem-mini b { font-size: 15px; }
+.empty-card { padding: 14px 16px; }
+.strip.adj .ico { color: #7B4FB8; } :root[data-theme="dark"] .strip.adj .ico { color: #C3A6F0; }
+.hrow .lbl b .ico { color: #7B4FB8; width: 18px; height: 18px; } :root[data-theme="dark"] .hrow .lbl b .ico { color: #C3A6F0; }
+h3.grp { margin: 16px 0 0; color: var(--navy); }
+.sheet .lvl { margin-top: 4px; min-height: 18px; }
+.chart-card { padding: 12px 10px 8px; } .chart-card canvas { display: block; width: 100%; height: 230px; }
+.share-row button:first-child { flex: 2 1 auto; }
+.action-ico .ico { width: 24px; height: 24px; }

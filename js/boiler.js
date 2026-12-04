@@ -45,8 +45,8 @@ export function wheelSvg(clock, valve, size) {
 function blowCard() {
   const c = blowNow(), hist = S().blowoff.slice(-6).reverse(), open = c && c.valve === 'Open';
   return `<button class="card bo-card${open ? ' open' : c ? ' closed' : ''}" data-act="blow-edit">
-      <div class="bo-wheel">${wheelSvg(c ? c.clock : 12, c && c.valve, 132)}</div>
-      <div class="bo-info"><span class="eyebrow">Blow-off valve</span><b class="bo-state">${c ? (open ? 'Open' : 'Closed') : 'Not set'}</b>
+      <div class="bo-wheel">${wheelSvg(c ? c.clock : 12, c && c.valve, 92)}</div>
+      <div class="bo-info"><b class="bo-state">${c ? (open ? 'Open' : 'Closed') : 'Not set'}</b>
         ${c ? `<small>Marked spoke at ${c.clock} o'clock</small><small>Since ${md(c.date)} ${esc(c.time)}</small>${c.note ? `<small class="note">${esc(c.note)}</small>` : ''}` : '<small>Tap to log the valve</small>'}
         <span class="link-like">Log a change ›</span></div></button>
     ${hist.length > 1 ? `<details class="card details"><summary>Blow-off history</summary>${hist.map(r => `<div class="hist"><span>${stamp(r)}</span><span><b>${esc(r.valve)}</b> · ${r.clock} o'clock</span></div>`).join('')}</details>` : ''}`;
@@ -86,7 +86,7 @@ function fanCard() {
 const fanArc = hz => { const f = Math.max(0, Math.min(1, (Number(hz) || 0) / FAN_MAX)), L = 125.7;
   return `<svg class="arc" viewBox="0 0 100 54" aria-hidden="true"><path d="M10 50a40 40 0 0180 0" class="arc-bg"/><path d="M10 50a40 40 0 0180 0" class="arc-fg" stroke-dasharray="${(f * L).toFixed(1)} ${L}"/></svg>`; };
 
-route('boiler', { tab: 'boiler', render: () => `${blowCard()}${boilers().map(boilerCard).join('')}${fanCard()}` });
+route('boiler', { tab: 'boiler', render: () => `${boilers().map(boilerCard).join('')}<div class="sec-head"><h2>Blow-off valve</h2></div>${blowCard()}${fanCard()}` });
 
 /* ---------- blow-off sheet ---------- */
 let blow = null;

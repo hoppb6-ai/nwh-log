@@ -55,7 +55,7 @@ export function activeRunCard() {
 /* ---------- home ---------- */
 const POWER = '<svg viewBox="0 0 24 24" class="ico" aria-hidden="true"><path d="M12 3v9"/><path d="M6.3 7.3a8 8 0 1011.4 0"/></svg>';
 route('procs', {
-  tab: 'procs',
+  tab: 'more',
   render: () => {
     const last = id => S().runs.filter(x => x.pid === id).slice(-1)[0];
     const lastTxt = id => { const l = last(id); return l ? `Last run ${md(l.date)} ${esc(l.time)}` : 'Never run'; };
@@ -117,7 +117,7 @@ function stepBody(r, s, i, isCur) {
 }
 
 route('run', {
-  tab: 'procs',
+  tab: 'more',
   render: () => {
     checkTimer();
     const r = run();
@@ -223,7 +223,7 @@ act({
 /* ---------- editing ---------- */
 let draft = null;
 route('procEdit', {
-  tab: 'procs',
+  tab: 'more',
   render: ({ id }) => {
     if (!draft || draft.id !== id) draft = proc(id);
     const T = s => s.type === 'tempgate' ? `🌡 Waits for temp ≥ <input type="number" inputmode="numeric" value="${s.min || 650}" data-change="pe-min" data-i="${draft.steps.indexOf(s)}" aria-label="Gate temp">`

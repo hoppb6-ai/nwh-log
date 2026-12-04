@@ -7,11 +7,12 @@ Boiler operator log that runs as a Home Screen app on iPhone. Free, no account, 
 **Moving from the old NWH Boiler Log:** in the old app, save a backup file. In this app, go to More → **Restore from file…** and pick it. Old water-test values, AOCs and PM tasks are kept inside your backups but are not shown.
 
 ## What it does
-- **Today:** the daily checklist with a time and a note on each item, and meter readings entered one after another. Each reading shows Used/Ran since the last one. There is also a step-by-step guided round.
+- **Today:** the daily checklist with a time and a note on each item, and meter readings entered one after another. Each reading shows Used/Ran since the last one. There is also a step-by-step guided round. **Share day as PNG** sends the whole day as one image.
+- **Chem:** Boiler 1 and 2 sulfite and conductivity, and condensate pH, with targets (default sulfite 20–50 ppm, conductivity ≤ 5000 µS/cm, pH 8–8.5, editable in More). Each result says what to adjust (oxygen scavenger, Vola-mene or blowdown). Log adjustments next to the tests; the chem report shows trend charts with target bands and the adjustments marked.
 - **Meter checks:** flags readings that are lower than the previous one, hour meters that ran longer than the clock time between reads, read dates that are out of order or more than a day from the log day, and much more usage than normal in a short time. Fix a flagged reading, or mark it as checked to hide the warning.
 - **Boiler:** blow-off valve with the handwheel (Open/Closed and marked spoke position), pressure/temperature/feed/status per boiler with warning limits, and fan speed (full operating and ignition).
-- **Procedures:** Boiler 1 and Scrubber startup and shutdown, plus the plant startup and shutdown sequences. Each step is time-stamped. Built-in checks: a yes/no question, waiting for 650° before wood feed, the blow-off must be closed, and a 10-minute shutdown timer that can be overridden (the override is logged). Steps are editable.
-- **Reports:** daily report, plus meter, checklist and boiler log spreadsheets for any date range, as PDF, PNG or CSV.
+- **Procedures** (More → Reference): Boiler 1 and Scrubber startup and shutdown, plus the plant startup and shutdown sequences. Each step is time-stamped. Built-in checks: a yes/no question, waiting for 650° before wood feed, the blow-off must be closed, and a 10-minute shutdown timer that can be overridden (the override is logged). Steps are editable.
+- **Reports:** daily report, chem report, plus meter, checklist and boiler log spreadsheets for any date range, as PDF, PNG or CSV.
 
 ## Keeping data safe
 - Data is saved on the phone, and the app asks the phone to keep it (persistent storage).

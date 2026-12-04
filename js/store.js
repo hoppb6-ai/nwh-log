@@ -3,7 +3,7 @@ import { clone, uid, ymd, validHM, toast } from './util.js';
 
 export const APP = 'nwh-log';
 export const SCHEMA = 2;
-export const VERSION = '4.2.0';
+export const VERSION = '4.3.0';
 
 const KEY = 'nwh4.data';
 const META = 'nwh4.meta';
@@ -23,6 +23,15 @@ export const DEFAULT_CHECKLIST = [
   { id: 'wscheck', label: 'Water sample check' },
 ];
 
+/** Water chemistry tests: g = boiler id or 'cond' (condensate). */
+export const DEFAULT_CHEM = [
+  { id: 'b1so3', g: 'b1', kind: 'sulfite', name: 'Sulfite', unit: 'ppm', min: 20, max: 50, dec: 0 },
+  { id: 'b1cond', g: 'b1', kind: 'cond', name: 'Conductivity', unit: 'µS/cm', min: null, max: 5000, dec: 0 },
+  { id: 'b2so3', g: 'b2', kind: 'sulfite', name: 'Sulfite', unit: 'ppm', min: 20, max: 50, dec: 0 },
+  { id: 'b2cond', g: 'b2', kind: 'cond', name: 'Conductivity', unit: 'µS/cm', min: null, max: 5000, dec: 0 },
+  { id: 'cph', g: 'cond', kind: 'ph', name: 'pH', unit: 'pH', min: 8, max: 8.5, dec: 2 },
+];
+
 export function freshState() {
   return {
     app: APP, schema: SCHEMA,
@@ -34,6 +43,7 @@ export function freshState() {
       units: { temp: '°F', press: 'psi', feed: '%' },
       limits: { pAmber: 75, pMax: 80, tAmber: 1000, tMax: 1100 },
       theme: 'auto', lockMin: 5,
+      chem: { tests: clone(DEFAULT_CHEM) },
     },
     days: {},        // 'YYYY-MM-DD' -> { items: { id: { done, time, note, value, readDate } } }
     boilerLog: [],   // { id, b, date, time, press, temp, feed, status, note }
@@ -41,6 +51,8 @@ export function freshState() {
     fan: [],         // { id, kind: 'full'|'ign', date, time, hz, note }
     runs: [],        // finished procedure runs
     activeRun: null, // procedure in progress
+    chem: [],        // water tests { id, date, time, v: { testId: number }, note }
+    chemAdj: [],     // chemical adjustments { id, date, time, what, b, change, note }
     procs: {},       // edited procedures by id (built-ins are used otherwise)
     legacy: {},      // data from features the old app had that this one does not show; kept in backups
   };
@@ -62,7 +74,8 @@ function normalize(s) {
   s.settings.limits = Object.assign(freshState().settings.limits, s.settings.limits);
   const meterIds = s.settings.checklist.filter(i => i.meter).map(i => i.id);
   s.settings.meterOrder = [...new Set([...(s.settings.meterOrder || []).filter(id => meterIds.includes(id)), ...meterIds])];
-  ['boilerLog', 'blowoff', 'fan', 'runs'].forEach(k => { if (!Array.isArray(s[k])) s[k] = []; });
+  if (!s.settings.chem || !Array.isArray(s.settings.chem.tests) || !s.settings.chem.tests.length) s.settings.chem = { tests: clone(DEFAULT_CHEM) };
+  ['boilerLog', 'blowoff', 'fan', 'runs', 'chem', 'chemAdj'].forEach(k => { if (!Array.isArray(s[k])) s[k] = []; });
   return s;
 }
 
@@ -189,7 +202,7 @@ export function summarize(s) {
   return {
     days: days.length, first: days[0], last: days[days.length - 1],
     readings: days.reduce((n, d) => n + Object.values(s.days[d].items).filter(r => r.value != null).length, 0),
-    boiler: s.boilerLog.length, blowoff: s.blowoff.length, fan: s.fan.length, runs: s.runs.length,
+    chem: s.chem.length, chemAdj: s.chemAdj.length, boiler: s.boilerLog.length, blowoff: s.blowoff.length, fan: s.fan.length, runs: s.runs.length,
     legacy: Object.keys(s.legacy || {}).length > 0,
   };
 }

@@ -15,9 +15,15 @@ route('more', {
         <button data-act="backup-save">Save backup file</button>
         <p class="muted small">Choose <b>Save to Files</b> → iCloud Drive in the share sheet. That copy survives a lost or reset phone.</p>
         <div class="btn-row"><button class="secondary" data-act="restore-file">Restore from file…</button><button class="secondary" data-act="snaps-open">Automatic snapshots…</button></div></div>
-      <div class="sec-head"><h2>Reports</h2></div><div class="card"><div class="btn-row tight"><button class="secondary" data-act="report-open">Daily report</button><button class="secondary" data-act="go" data-to="sheet">Spreadsheets</button></div></div>
+      <div class="sec-head"><h2>Reports</h2></div><div class="card list">
+        <button class="row" data-act="report-open"><span class="lbl">Daily report<small>Checklist, meters and chem for one day</small></span><span class="chev">›</span></button>
+        <button class="row" data-act="go" data-to="chemrep"><span class="lbl">Chem report<small>Targets, trend charts and adjustments</small></span><span class="chev">›</span></button>
+        <button class="row" data-act="go" data-to="sheet"><span class="lbl">Spreadsheets<small>Meters, checklist or boiler log over a date range</small></span><span class="chev">›</span></button></div>
+      <div class="sec-head"><h2>Reference</h2></div><div class="card list">
+        <button class="row" data-act="go" data-to="procs"><span class="lbl">Startup & shutdown procedures<small>Plant and equipment step lists</small></span>${S().activeRun ? '<span class="badge">In progress</span>' : ''}<span class="chev">›</span></button></div>
       <div class="sec-head"><h2>Settings</h2></div><div class="card list">
         <button class="row" data-act="go" data-to="setChecklist"><span class="lbl">Checklist & meters</span><span class="chev">›</span></button>
+        <button class="row" data-act="go" data-to="setChem"><span class="lbl">Water chemistry targets</span><span class="chev">›</span></button>
         <button class="row" data-act="go" data-to="setBoilers"><span class="lbl">Boilers, units & limits</span><span class="chev">›</span></button>
         <button class="row" data-act="go" data-to="setGeneral"><span class="lbl">PIN, lock & display</span><span class="chev">›</span></button></div>
       <div class="about"><img src="icon-192.png" alt="" width="44" height="44"><div><b>NWH Log ${VERSION}</b><small>Everything stays on this phone</small><small id="persistState"></small></div></div>`;
@@ -43,7 +49,7 @@ function restorePreview(parsed, label) {
   const s = parsed.summary;
   openSheet('Restore backup', `<p>From ${esc(parsed.from)}${label ? ` · ${esc(label)}` : ''}</p>
     <ul class="facts"><li><b>${s.days}</b> logged days${s.first ? ` (${mdy(s.first)} – ${mdy(s.last)})` : ''}</li><li><b>${s.readings}</b> meter readings</li>
-      <li><b>${s.boiler}</b> boiler readings, <b>${s.blowoff}</b> blow-off changes, <b>${s.fan}</b> fan settings</li><li><b>${s.runs}</b> procedure runs</li></ul>
+      <li><b>${s.boiler}</b> boiler readings, <b>${s.blowoff}</b> blow-off changes, <b>${s.fan}</b> fan settings</li><li><b>${s.chem || 0}</b> water tests, <b>${s.chemAdj || 0}</b> chemical adjustments</li><li><b>${s.runs}</b> procedure runs</li></ul>
     ${s.legacy ? '<p class="muted small">Data from features this version doesn\'t show (old water test values, AOCs, PM tasks…) is kept inside your backups.</p>' : ''}
     <p class="amb-t">This replaces everything currently in the app. A snapshot of the current data is taken first, so you can undo.</p>
     <div class="btn-row"><button data-act="restore-go">Replace with this backup</button><button class="secondary" data-act="sheet-close">Cancel</button></div>`);

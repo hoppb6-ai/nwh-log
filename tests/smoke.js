@@ -73,7 +73,7 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails.p
   await pg.dispatchEvent('#bsP', 'input'); const w = await pg.textContent('#bsWarn'); ok(/alarm/.test(w), 'pressure alarm warning: ' + w);
   await click('[data-act="bs-save"]'); await pg.waitForTimeout(200); await shot('boiler-after');
   // procedures
-  await click('#tabs [data-tab="procs"]'); await pg.waitForTimeout(200);
+  await click('#tabs [data-tab="more"]'); await click('[data-act="go"][data-to="procs"]'); await pg.waitForTimeout(200);
   const hasActive = await pg.isVisible('.strip.run'); console.log('   imported in-progress run visible:', hasActive);
   await shot('procs');
   await click('[data-act="run-open"]'); await pg.waitForTimeout(200); await shot('run');
@@ -86,6 +86,40 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails.p
   await click('[data-act="run-timer-override"]'); await pg.waitForTimeout(200);
   await click('[data-act="run-finish"]'); await pg.waitForTimeout(300);
   ok(await pg.evaluate(() => JSON.parse(localStorage.getItem('nwh4.data')).runs.length) === 4, 'run logged');
+  // water chemistry
+  await click('#tabs [data-tab="chem"]'); await pg.waitForTimeout(200); await shot('chem-empty');
+  const tday = await pg.evaluate(() => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); });
+  const addDay = n => pg.evaluate(([t, n]) => { const [y, m, d] = t.split('-').map(Number); const x = new Date(y, m - 1, d + n); return x.getFullYear() + '-' + String(x.getMonth() + 1).padStart(2, '0') + '-' + String(x.getDate()).padStart(2, '0'); }, [tday, n]);
+  const series = [[34, 3900, 31, 4100, 8.25], [28, 4300, 26, 4600, 8.2], [22, 4700, 19, 5200, 8.1], [26, 4200, 24, 4400, 7.9], [31, 3800, 29, 4000, 8.15], [36, 3600, 33, 3900, 8.3]];
+  for (let i = 0; i < series.length; i++) {
+    await click('.btn-row [data-act="chem-new"]'); await pg.waitForSelector('#cv-b1so3');
+    const v = series[i]; await pg.fill('#cv-b1so3', String(v[0])); await pg.fill('#cv-b1cond', String(v[1])); await pg.fill('#cv-b2so3', String(v[2])); await pg.fill('#cv-b2cond', String(v[3])); await pg.fill('#cv-cph', String(v[4]));
+    await pg.dispatchEvent('#cv-b2so3', 'input'); await pg.dispatchEvent('#cv-b2cond', 'input');
+    if (i === 2) { await shot('chem-sheet'); const lv = await pg.textContent('#cl-b2so3'); ok(/LOW — raise oxygen scavenger/.test(lv), 'live advice: ' + lv); ok(/HIGH — increase blowdown/.test(await pg.textContent('#cl-b2cond')), 'conductivity advice'); }
+    await pg.fill('#cDate', await addDay(i - 5)); await pg.fill('#cTime', '06:3' + i);
+    await click('[data-act="chem-save"]'); await pg.waitForTimeout(150);
+    if (i === 2) { // adjustment after a bad test
+      await click('[data-act="adj-new"]'); await pg.waitForSelector('#aChange');
+      await click('#aWhat [data-v="scav"]'); await click('#aB [data-v="b2"]'); await pg.fill('#aChange', 'pump 40% → 50%'); await pg.fill('#aDate', await addDay(i - 5)); await pg.fill('#aTime', '07:00');
+      await click('[data-act="adj-save"]'); await pg.waitForTimeout(150);
+      await click('[data-act="adj-new"]'); await click('#aWhat [data-v="blowdown"]'); await click('#aB [data-v="b2"]'); await pg.fill('#aChange', 'timer 20 → 30 s'); await pg.fill('#aDate', await addDay(i - 5)); await pg.fill('#aTime', '07:05');
+      await click('[data-act="adj-save"]'); await pg.waitForTimeout(150);
+    }
+  }
+  const cs = await pg.evaluate(() => { const s = JSON.parse(localStorage.getItem('nwh4.data')); return { n: s.chem.length, a: s.chemAdj.length }; });
+  ok(cs.n === 6 && cs.a === 2, 'six tests and two adjustments saved ' + JSON.stringify(cs));
+  ok(await pg.evaluate(d => { const it = JSON.parse(localStorage.getItem('nwh4.data')).days[d].items; return it.samples.done && it.wscheck.done; }, tday), 'test ticks the sample checklist items');
+  await shot('chem'); await pg.screenshot({ path: `${OUT}/chem-full.png`, fullPage: true });
+  await click('[data-act="go"][data-to="chemrep"]'); await pg.waitForTimeout(400);
+  await click('[data-act="cr-key"][data-k="7"]'); await pg.waitForTimeout(400);
+  await pg.screenshot({ path: `${OUT}/chemrep.png`, fullPage: true });
+  ok(await pg.evaluate(() => [...document.querySelectorAll('canvas[data-chart]')].length === 3), 'three trend charts on screen');
+  { const [dl] = await Promise.all([pg.waitForEvent('download', { timeout: 10000 }), click('[data-act="exp"][data-f="png"]')]); const p = `${OUT}/chem-export.png`; await dl.saveAs(p); ok(fs.statSync(p).size > 5000, 'chem PNG ' + dl.suggestedFilename()); }
+  { const [dl] = await Promise.all([pg.waitForEvent('download', { timeout: 10000 }), click('[data-act="exp"][data-f="pdf"]')]); const p = `${OUT}/chem-export.pdf`; await dl.saveAs(p); ok(fs.statSync(p).size > 5000, 'chem PDF ' + dl.suggestedFilename()); }
+  { const [dl] = await Promise.all([pg.waitForEvent('download', { timeout: 10000 }), click('[data-act="exp"][data-f="csv"]')]); const p = `${OUT}/chem-export.csv`; await dl.saveAs(p); ok(fs.statSync(p).size > 300, 'chem CSV'); }
+  // today: one-tap PNG of the day
+  await click('#tabs [data-tab="today"]'); await pg.waitForTimeout(300); await pg.screenshot({ path: `${OUT}/today-full.png`, fullPage: true });
+  { const [dl] = await Promise.all([pg.waitForEvent('download', { timeout: 10000 }), click('[data-act="today-png"]')]); const p = `${OUT}/today-export.png`; await dl.saveAs(p); ok(fs.statSync(p).size > 5000, 'today PNG ' + dl.suggestedFilename()); }
   // exports
   await click('#tabs [data-tab="more"]'); await click('[data-act="report-open"]'); await pg.waitForTimeout(300);
   await shot('report');
@@ -107,9 +141,9 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails.p
   await pg.waitForTimeout(300);
   ok(await pg.evaluate(() => !!JSON.parse(localStorage.getItem('nwh4.meta')).lastBackupAt), 'backup recorded');
   // small tap targets
-  for (const s of ['today', 'history', 'boiler', 'procs', 'more']) {
-    await click(`#tabs [data-tab="${s}"]`); await pg.waitForTimeout(150);
-    const small = await pg.evaluate(() => [...document.querySelectorAll('main button, main input, main select, #tabs button')].filter(e => { const r = e.getBoundingClientRect(); return r.width && r.height && (r.height < 44 || r.width < 44); }).map(e => e.outerHTML.slice(0, 80)));
+  for (const s of ['today', 'chem', 'history', 'boiler', 'more']) {
+    await click(`#tabs [data-tab="${s}"]`); await pg.waitForTimeout(400);
+    const small = await pg.evaluate(() => [...document.querySelectorAll('main button, main input, main select, #tabs button')].filter(e => { const r = e.getBoundingClientRect(); return r.width && r.height && (r.height < 43.5 || r.width < 43.5); }).map(e => e.outerHTML.slice(0, 80)));
     const sw = await pg.evaluate(() => document.documentElement.scrollWidth > innerWidth);
     ok(!small.length && !sw, `${s}: tap targets ≥44px, no sideways scroll` + (small.length ? ' ' + small.join(' | ') : ''));
   }

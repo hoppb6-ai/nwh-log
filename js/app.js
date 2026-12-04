@@ -9,6 +9,7 @@ import './fields.js';
 import './today.js';
 import './history.js';
 import './boiler.js';
+import './chem.js';
 import './procs.js';
 import './exports.js';
 import './settings.js';

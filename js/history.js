@@ -9,19 +9,19 @@ import { meterSheet } from './today.js';
 function calendar(month) {
   const [y, m] = month.split('-').map(Number), first = new Date(y, m - 1, 1), ws = S().settings.weekStart ?? 1;
   const lead = (first.getDay() - ws + 7) % 7, days = new Date(y, m, 0).getDate(), today = ymd();
-  const runs = new Set(S().runs.map(r => r.date));
+  const runs = new Set(S().runs.map(r => r.date)), chem = new Set(S().chem.map(r => r.date));
   const cells = [];
   for (let i = 0; i < lead; i++) cells.push('<span></span>');
   for (let d = 1; d <= days; d++) {
     const k = `${y}-${pad2(m)}-${pad2(d)}`, p = progress(k), has = p.done > 0, fl = has && dayFlags(k).length;
     cells.push(`<button class="cal-d${k === today ? ' today' : ''}" data-act="cal-day" data-day="${k}" aria-label="${mdy(k)}${has ? `, ${p.done} of ${p.total} done` : ''}">
-      <b>${d}</b><span class="dots">${has ? `<i class="${p.done === p.total ? 'full' : 'part'}"></i>` : ''}${runs.has(k) ? '<i class="run"></i>' : ''}${fl ? '<i class="flag">!</i>' : ''}</span></button>`);
+      <b>${d}</b><span class="dots">${has ? `<i class="${p.done === p.total ? 'full' : 'part'}"></i>` : ''}${chem.has(k) ? '<i class="chem"></i>' : ''}${runs.has(k) ? '<i class="run"></i>' : ''}${fl ? '<i class="flag">!</i>' : ''}</span></button>`);
   }
   const head = [...Array(7)].map((_, i) => `<span>${WEEKDAYS[(i + ws) % 7]}</span>`).join('');
   return `<div class="card cal"><div class="cal-nav"><button class="icon-btn" data-act="cal-month" data-n="-1" aria-label="Previous month">‹</button>
     <h2>${first.toLocaleDateString('en-US', { month: 'long', year: 'numeric' })}</h2><button class="icon-btn" data-act="cal-month" data-n="1" aria-label="Next month">›</button></div>
     <div class="cal-grid">${head}${cells.join('')}</div>
-    <div class="legend"><span><i class="full"></i>All done</span><span><i class="part"></i>Partly done</span><span><i class="run"></i>Procedure run</span><span><i class="flag">!</i>Reading to check</span></div></div>`;
+    <div class="legend"><span><i class="full"></i>All done</span><span><i class="part"></i>Partly done</span><span><i class="chem"></i>Water test</span><span><i class="run"></i>Procedure run</span><span><i class="flag">!</i>Reading to check</span></div></div>`;
 }
 
 function meterHistory(id) {

@@ -4,8 +4,10 @@ import { route, act, go, cur, pageHead } from './ui.js';
 import { esc, ymd, addDays, mdy, md, longDate, fmtNum, decOf, parseYmd, shareFiles, toast } from './util.js';
 import { meters, items, series, compare, dayFlags } from './meters.js';
 import { progress } from './today.js';
+import { chemDoc, chemDaySections, chemDayOff, records as chemRecords } from './chem.js';
 
-/* A document is { title, subtitle, summary: [text], sections: [{ heading, cols: [{ label, w, align }], rows: [[cell]], flagCells: Set<"row:col">, totalRow }] } */
+/* A document is { title, subtitle, summary: [text | { t, warn }], sections: [{ heading, cols: [{ label, w, align }], rows: [[cell]], flagCells: Set<"row:col">, totalRow } | { heading, chart }] } */
+const chipOf = c => typeof c === 'string' ? { t: c, warn: /to check|out of range/.test(c) && !/^No /.test(c) } : c;
 
 const U = () => S().settings.units;
 const inDay = (l, day) => l.filter(r => r.date === day).sort((a, b) => (a.time || '').localeCompare(b.time || ''));
@@ -21,6 +23,7 @@ export function dailyDoc(day) {
     rows: meters().map((m, i) => { const r = d[m.id] || {}, c = compare(m.id, day); if (c && c.flags.length) { mf.add(`${i}:1`); mf.add(`${i}:4`); }
       return [m.label, r.value != null ? fmtNum(r.value, Math.max(m.dec || 0, decOf(r.value))) : '', r.value != null ? `${md(r.readDate || day)} ${r.time || ''}` : '', c ? c.text : '', [r.note, ...(c ? c.flags.map(f => '! ' + f) : [])].filter(Boolean).join(' · ')]; }),
     flagCells: mf });
+  sections.push(...chemDaySections(day));
   const bl = inDay(S().boilerLog, day), nm = b => (set.boilers.find(x => x.id === b) || { name: b }).name;
   if (bl.length) sections.push({ heading: 'Boiler readings', cols: [{ label: 'Time', w: 1 }, { label: 'Boiler', w: 2 }, { label: `Pressure (${U().press})`, w: 2, align: 'r' }, { label: `Temp (${U().temp})`, w: 2, align: 'r' }, { label: `Feed (${U().feed})`, w: 2, align: 'r' }, { label: 'Status / note', w: 3 }],
     rows: bl.map(r => [r.time || '', nm(r.b), r.press != null ? fmtNum(r.press) : '', r.temp != null ? fmtNum(r.temp) : '', r.feed != null ? fmtNum(r.feed, 1) : '', [r.status, r.note].filter(Boolean).join(' · ')]) });
@@ -30,9 +33,9 @@ export function dailyDoc(day) {
   if (fan.length) sections.push({ heading: 'Fan speed', cols: [{ label: 'Time', w: 1 }, { label: 'Setting', w: 3 }, { label: 'Hz', w: 1, align: 'r' }, { label: 'Note', w: 5 }], rows: fan.map(r => [r.time || '', r.kind === 'ign' ? 'Ignition speed' : 'Full operating speed', fmtNum(r.hz, 2), r.note || '']) });
   const runs = S().runs.filter(r => r.date === day);
   runs.forEach(r => sections.push({ heading: `Procedure: ${r.name} (${r.time})`, cols: [{ label: 'Time', w: 1 }, { label: 'Step', w: 10 }], rows: r.steps.map(s => [s.time || '—', s.text]) }));
-  const nf = dayFlags(day).length;
+  const nf = dayFlags(day).length, nc = chemDayOff(day), nt = chemRecords().filter(r => r.date === day).length;
   return { title: `Daily report — ${longDate(day)}`, subtitle: [set.employer, set.operator && 'Operator: ' + set.operator].filter(Boolean).join(' · '), sections, file: `NWH-Daily-${day}`,
-    summary: [`Checklist ${doneN}/${plain.length}`, `Meters ${msDone}/${meters().length}`, nf ? `${nf} reading${nf > 1 ? 's' : ''} to check` : 'No readings to check', runs.length && `${runs.length} procedure run${runs.length > 1 ? 's' : ''}`].filter(Boolean) };
+    summary: [`Checklist ${doneN}/${plain.length}`, `Meters ${msDone}/${meters().length}`, nf ? `${nf} reading${nf > 1 ? 's' : ''} to check` : 'No readings to check', nt && { t: nc ? `${nc} chem result${nc > 1 ? 's' : ''} out of range` : 'Chem in range', warn: !!nc }, runs.length && `${runs.length} procedure run${runs.length > 1 ? 's' : ''}`].filter(Boolean) };
 }
 
 export function rangeDoc(kind, from, to) {
@@ -79,8 +82,8 @@ function docHtml(doc, { head = true } = {}) {
   const fc = (s, i, j) => s.flagCells && s.flagCells.has(`${i}:${j}`) ? ' flag' : '';
   const top = head ? `<div class="doc-head"><img src="icon-192.png" alt="" width="40" height="40"><div><h2>${esc(doc.title)}</h2>${doc.subtitle ? `<small>${esc(doc.subtitle)}</small>` : ''}</div></div>` : '';
   return `<div class="doc">${top}
-    ${doc.summary ? `<div class="chips">${doc.summary.map(t => `<span class="chip${/to check \(|reading.? to check$/.test(t) && !/^No /.test(t) ? ' warn' : ''}">${esc(t)}</span>`).join('')}</div>` : ''}
-    ${doc.sections.map(s => `${s.heading ? `<h3>${esc(s.heading)}</h3>` : ''}${s.rows.length ? `<div class="card tbl-wrap"><table class="tbl"><thead><tr>${s.cols.map(c => `<th class="${c.align || ''}">${esc(c.label)}</th>`).join('')}</tr></thead>
+    ${doc.summary ? `<div class="chips">${doc.summary.map(chipOf).map(c => `<span class="chip${c.warn ? ' warn' : ''}">${esc(c.t)}</span>`).join('')}</div>` : ''}
+    ${doc.sections.map((s, si) => `${s.heading ? `<h3>${esc(s.heading)}</h3>` : ''}${s.chart ? `<div class="card chart-card"><canvas data-chart="${si}" role="img" aria-label="${esc(s.heading)} chart"></canvas></div>` : s.rows.length ? `<div class="card tbl-wrap"><table class="tbl"><thead><tr>${s.cols.map(c => `<th class="${c.align || ''}">${esc(c.label)}</th>`).join('')}</tr></thead>
       <tbody>${s.rows.map((r, i) => `<tr class="${s.totalRow && i === s.rows.length - 1 ? 'total' : ''}">${r.map((c, j) => `<td class="${s.cols[j].align || ''}${fc(s, i, j)}">${esc(c)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>` : '<p class="muted">Nothing logged.</p>'}`).join('')}</div>`;
 }
 
@@ -102,6 +105,19 @@ route('report', {
     return `${pageHead('Daily report')}<div class="day-head"><button class="icon-btn ghost" data-act="rep-shift" data-n="-1" aria-label="Previous day">‹</button><label class="day-title"><span class="eyebrow">Report for</span><b>${esc(parseYmd(day).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' }))}</b><input type="date" value="${day}" data-change="rep-pick" aria-label="Pick a date"></label><button class="icon-btn ghost" data-act="rep-shift" data-n="1" aria-label="Next day">›</button></div>
       ${exportBar()}${docHtml(lastDoc, { head: false })}`;
   },
+  after: main => drawCharts(main, lastDoc),
+});
+route('chemrep', {
+  tab: 'chem',
+  render: ({ key = '30', from, to }) => {
+    if (key !== 'custom') { to = ymd(); const n = { 7: 6, 14: 13, 30: 29, 90: 89 }[key]; from = n != null ? addDays(to, -n) : (chemRecords()[0] || { date: addDays(to, -29) }).date; }
+    lastDoc = chemDoc(from, to);
+    return `${pageHead('Chem report')}
+      <div class="seg wrap">${[['7', '7 days'], ['14', '14 days'], ['30', '30 days'], ['90', '90 days'], ['all', 'All'], ['custom', 'Custom']].map(([k, l]) => `<button data-act="cr-key" data-k="${k}" class="${key === k ? 'on' : ''}">${l}</button>`).join('')}</div>
+      ${key === 'custom' ? `<div class="grid2"><label>From<input type="date" value="${from}" data-change="cr-from"></label><label>To<input type="date" value="${to}" data-change="cr-to"></label></div>` : ''}
+      ${exportBar()}${docHtml(lastDoc)}`;
+  },
+  after: main => drawCharts(main, lastDoc),
 });
 route('sheet', {
   tab: 'more',
@@ -115,7 +131,8 @@ route('sheet', {
       ${exportBar()}${docHtml(lastDoc)}`;
   },
 });
-const exportBar = () => `<div class="btn-row export"><button class="secondary" data-act="exp" data-f="pdf">PDF</button><button class="secondary" data-act="exp" data-f="png">PNG</button><button class="secondary" data-act="exp" data-f="csv">CSV</button></div>`;
+const exportBar = () => `<div class="btn-row export"><button data-act="exp" data-f="png">${SHARE} Share PNG</button><button class="secondary" data-act="exp" data-f="pdf">PDF</button><button class="secondary" data-act="exp" data-f="csv">CSV</button></div>`;
+export const SHARE = '<svg viewBox="0 0 24 24" class="ico" aria-hidden="true"><path d="M12 15V3m0 0L8 7m4-4l4 4"/><path d="M7 10H6a2 2 0 00-2 2v7a2 2 0 002 2h12a2 2 0 002-2v-7a2 2 0 00-2-2h-1"/></svg>';
 const P = () => cur().params;
 act({
   'rep-shift': el => go('report', { day: addDays(P().day || ymd(), Number(el.dataset.n)) }, { replace: true }),
@@ -124,30 +141,34 @@ act({
   'sh-key': el => { const p = Object.assign({}, P(), { key: el.dataset.k }); if (el.dataset.k === 'custom' && !p.from) [p.from, p.to] = rangeFor('30'); go('sheet', p, { replace: true }); },
   'sh-from': el => el.value && go('sheet', Object.assign({}, P(), { from: el.value }), { replace: true }),
   'sh-to': el => el.value && go('sheet', Object.assign({}, P(), { to: el.value }), { replace: true }),
-  'exp': async el => {
-    const f = el.dataset.f, doc = lastDoc; if (!doc) return;
-    el.disabled = true;
-    try {
-      let files;
-      if (f === 'csv') files = [new File([toCsv(doc)], doc.file + '.csv', { type: 'text/csv' })];
-      else {
-        const pages = renderPages(doc);
-        if (f === 'png') files = await Promise.all(pages.map((c, i) => new Promise(res => c.toBlob(b => res(new File([b], `${doc.file}${pages.length > 1 ? '-p' + (i + 1) : ''}.png`, { type: 'image/png' })), 'image/png'))));
-        else files = [new File([toPdf(pages)], doc.file + '.pdf', { type: 'application/pdf' })];
-      }
-      const r = await shareFiles(files, doc.title);
-      if (r !== 'cancelled') toast(f.toUpperCase() + ' ready');
-    } catch (e) { console.error(e); toast('Export failed: ' + e.message); }
-    el.disabled = false;
-  },
+  'exp': async el => { if (!lastDoc) return; el.disabled = true; await exportDoc(lastDoc, el.dataset.f); el.disabled = false; },
+  'cr-key': el => { const p = Object.assign({}, P(), { key: el.dataset.k }); if (el.dataset.k === 'custom' && !p.from) [p.from, p.to] = [addDays(ymd(), -29), ymd()]; go('chemrep', p, { replace: true }); },
+  'cr-from': el => el.value && go('chemrep', Object.assign({}, P(), { from: el.value }), { replace: true }),
+  'cr-to': el => el.value && go('chemrep', Object.assign({}, P(), { to: el.value }), { replace: true }),
 });
+
+/** Share a document as PNG (one tall image), PDF (letter pages) or CSV. */
+export async function exportDoc(doc, f) {
+  try {
+    let files;
+    if (f === 'csv') files = [new File([toCsv(doc)], doc.file + '.csv', { type: 'text/csv' })];
+    else {
+      const pages = renderPages(doc, { tall: f === 'png' });
+      if (f === 'png') files = await Promise.all(pages.map((c, i) => new Promise(res => c.toBlob(b => res(new File([b], `${doc.file}${pages.length > 1 ? '-p' + (i + 1) : ''}.png`, { type: 'image/png' })), 'image/png'))));
+      else files = [new File([toPdf(pages)], doc.file + '.pdf', { type: 'application/pdf' })];
+    }
+    const r = await shareFiles(files, doc.title);
+    if (r !== 'cancelled') toast(f.toUpperCase() + ' ready');
+  } catch (e) { console.error(e); toast('Export failed: ' + e.message); }
+}
 
 /* ---------- CSV ---------- */
 export function toCsv(doc) {
   const q = v => { const s = String(v ?? ''); return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
   const out = [[doc.title], [doc.subtitle || '']];
-  if (doc.summary) out.push([doc.summary.join(' · ')]);
-  doc.sections.forEach(s => { out.push([]); if (s.heading) out.push([s.heading]); out.push(s.cols.map(c => c.label)); s.rows.forEach(r => out.push(r)); });
+  if (doc.summary) out.push([doc.summary.map(chipOf).map(c => c.t).join(' · ')]);
+  doc.sections.forEach(s => { if (s.chart) { out.push([], [s.heading]); s.chart.series.forEach(se => se.pts.forEach(p => { const d = new Date(p.t); out.push([se.label, ymd(d), `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`, p.v]); })); return; }
+    out.push([]); if (s.heading) out.push([s.heading]); out.push(s.cols.map(c => c.label)); s.rows.forEach(r => out.push(r)); });
   return '﻿' + out.map(r => r.map(q).join(',')).join('\r\n');
 }
 
@@ -166,12 +187,17 @@ function wrap(ctx, text, w) {
 const LOGO = new Image(); LOGO.src = 'icon-192.png';
 const NAVY = '#1C3557', INK = '#16202B', MUTED = '#667085', LINE = '#E1E5EA', ZEBRA = '#F7F8F6', FLAG_BG = '#FFE9BF', FLAG_INK = '#8A4B00';
 
-export function renderPages(doc) {
+/**
+ * Draw the document onto canvases. Paged: landscape letter pages (for PDF).
+ * tall: one long image (for PNG, easy to read on a phone), split only if it would be too big for iOS.
+ */
+export function renderPages(doc, { tall = false } = {}) {
+  const PGH = tall ? 7200 : PH;
   const pages = []; let ctx, y;
-  const fs = 29, lh = 38, pad = 14, BAND = 170;
+  const fs = 29, lh = 38, pad = 14, BAND = 170, CH = 400;
   const newPage = () => {
-    const c = document.createElement('canvas'); c.width = PW; c.height = PH; pages.push(c);
-    ctx = c.getContext('2d'); ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, PW, PH); ctx.textBaseline = 'top';
+    const c = document.createElement('canvas'); c.width = PW; c.height = PGH; pages.push(c);
+    ctx = c.getContext('2d'); ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, PW, PGH); ctx.textBaseline = 'top';
     ctx.fillStyle = NAVY; ctx.fillRect(0, 0, PW, BAND);
     let tx = M; if (LOGO.complete && LOGO.naturalWidth) { ctx.drawImage(LOGO, M, 35, 100, 100); tx = M + 130; }
     ctx.fillStyle = '#fff'; ctx.font = `700 50px ${FONT}`; ctx.fillText(doc.title, tx, 40);
@@ -180,14 +206,22 @@ export function renderPages(doc) {
     y = BAND + 50;
     if (pages.length === 1 && doc.summary) {
       ctx.font = `600 28px ${FONT}`; let x = M;
-      doc.summary.forEach(t => { const w = ctx.measureText(t).width + 40, warn = /to check/.test(t) && !/^No /.test(t);
-        ctx.fillStyle = warn ? FLAG_BG : '#EDF1F6'; roundRect(ctx, x, y, w, 52, 26); ctx.fill();
-        ctx.fillStyle = warn ? FLAG_INK : NAVY; ctx.fillText(t, x + 20, y + 12); x += w + 16; });
+      doc.summary.map(chipOf).forEach(c => { const w = ctx.measureText(c.t).width + 40;
+        if (x + w > PW - M) { x = M; y += 68; }
+        ctx.fillStyle = c.warn ? FLAG_BG : '#EDF1F6'; roundRect(ctx, x, y, w, 52, 26); ctx.fill();
+        ctx.fillStyle = c.warn ? FLAG_INK : NAVY; ctx.fillText(c.t, x + 20, y + 12); x += w + 16; });
       y += 90;
     }
   };
+  const heading = (t, cont) => { ctx.fillStyle = NAVY; ctx.font = `700 ${cont ? 30 : 34}px ${FONT}`; ctx.fillText(t + (cont ? ' (continued)' : ''), M, y); y += cont ? 48 : 54; };
   newPage();
   for (const s of doc.sections) {
+    if (s.chart) {
+      if (y + 54 + CH > PGH - M) newPage();
+      if (s.heading) heading(s.heading);
+      drawChart(ctx, M, y, PW - 2 * M, CH, s.chart, PRINT_THEME);
+      y += CH + 44; continue;
+    }
     const tw = PW - 2 * M, wsum = s.cols.reduce((a, c) => a + c.w, 0), cw = s.cols.map(c => c.w / wsum * tw);
     const header = () => {
       ctx.font = `700 ${fs - 5}px ${FONT}`;
@@ -196,15 +230,15 @@ export function renderPages(doc) {
       let x = M; hl.forEach((l, i) => { l.forEach((t, k) => ctx.fillText(t, s.cols[i].align === 'r' ? x + cw[i] - pad - ctx.measureText(t).width : x + pad, y + pad + k * (lh - 6))); x += cw[i]; });
       y += h; ctx.fillStyle = NAVY; ctx.fillRect(M, y - 3, tw, 3);
     };
-    if (y > PH - M - 220) newPage();
-    if (s.heading) { ctx.fillStyle = NAVY; ctx.font = `700 34px ${FONT}`; ctx.fillText(s.heading, M, y); y += 54; }
+    if (y > PGH - M - 220) newPage();
+    if (s.heading) heading(s.heading);
     if (!s.rows.length) { ctx.fillStyle = MUTED; ctx.font = `italic ${fs}px ${FONT}`; ctx.fillText('Nothing logged.', M, y); y += lh + 30; continue; }
     header();
     s.rows.forEach((r, ri) => {
       const total = s.totalRow && ri === s.rows.length - 1;
       ctx.font = `${total ? '700 ' : ''}${fs}px ${FONT}`;
       const cl = r.map((c, i) => wrap(ctx, c, cw[i] - 2 * pad)), h = Math.max(...cl.map(l => l.length)) * lh + 2 * pad - 8;
-      if (y + h > PH - M) { newPage(); if (s.heading) { ctx.fillStyle = NAVY; ctx.font = `700 30px ${FONT}`; ctx.fillText(s.heading + ' (continued)', M, y); y += 48; } header(); ctx.font = `${total ? '700 ' : ''}${fs}px ${FONT}`; }
+      if (y + h > PGH - M) { newPage(); if (s.heading) heading(s.heading, true); header(); ctx.font = `${total ? '700 ' : ''}${fs}px ${FONT}`; }
       if (ri % 2 && !total) { ctx.fillStyle = ZEBRA; ctx.fillRect(M, y, tw, h); }
       let x = M;
       cl.forEach((l, i) => {
@@ -217,11 +251,95 @@ export function renderPages(doc) {
     });
     y += 44;
   }
+  if (tall) { // trim the last image to its content
+    const last = pages[pages.length - 1], c = document.createElement('canvas'); c.width = PW; c.height = Math.min(PGH, Math.max(y + 60, 700));
+    c.getContext('2d').drawImage(last, 0, 0); pages[pages.length - 1] = c;
+  }
   const stamp = 'NWH Log · generated ' + new Date().toLocaleString('en-US', { hourCycle: 'h23' });
   pages.forEach((c, i) => { const x = c.getContext('2d'); x.fillStyle = MUTED; x.font = `24px ${FONT}`; x.textBaseline = 'alphabetic';
-    x.fillText(stamp, M, PH - 50); const t = `Page ${i + 1} of ${pages.length}`; x.fillText(t, PW - M - x.measureText(t).width, PH - 50); });
+    x.fillText(stamp, M, c.height - 40); if (pages.length > 1) { const t = `Page ${i + 1} of ${pages.length}`; x.fillText(t, PW - M - x.measureText(t).width, c.height - 40); } });
   return pages;
 }
+
+/* ---------- trend chart (canvas; used for exports and on screen) ---------- */
+const PRINT_THEME = { fs: 24, lw: 4, dot: 7, ink: INK, muted: MUTED, line: LINE, band: 'rgba(46,125,50,.11)', bandLine: '#2E7D32', colors: [NAVY, '#E07B00'], mark: '#7B4FB8', bad: '#C62828', bg: '#fff' };
+function niceStep(x) { const p = Math.pow(10, Math.floor(Math.log10(x))), m = x / p; return (m < 1.5 ? 1 : m < 3 ? 2 : m < 7 ? 5 : 10) * p; }
+
+/** c = { t0, t1, dec, band: { min, max } | null, series: [{ label, pts: [{ t, v, out }] }], marks: [{ t, label }] } */
+export function drawChart(ctx, X, Y, W, H, c, th) {
+  const f = th.fs, font = w => `${w || ''} ${f}px ${FONT}`;
+  ctx.save(); ctx.textBaseline = 'middle';
+  const vals = c.series.flatMap(s => s.pts.map(p => p.v)), b = c.band || {};
+  const edges = [b.min, b.max].filter(v => v != null);
+  let lo = Math.min(...vals, ...edges), hi = Math.max(...vals, ...edges);
+  if (!isFinite(lo)) { lo = 0; hi = 1; }
+  const padv = (hi - lo) * 0.15 || Math.abs(hi) * 0.1 || 1; lo -= padv; hi += padv;
+  if (lo < 0 && Math.min(...vals, ...edges) >= 0) lo = 0;
+  const step = niceStep((hi - lo) / 4), dec = Math.max(0, -Math.floor(Math.log10(step)));
+  ctx.font = font(); const labW = Math.max(...[lo, hi].map(v => ctx.measureText(fmtNum(v, dec)).width)) + f * 0.8;
+  const px = X + labW, py = Y + f * 2.2, pw = W - labW - f * 0.6, ph = H - f * 2.2 - f * 2;
+  const xs = t => px + (t - c.t0) / Math.max(1, c.t1 - c.t0) * pw, ys = v => py + ph - (v - lo) / (hi - lo) * ph;
+  // legend
+  let lx = X; ctx.font = font('600');
+  c.series.forEach((s, i) => { ctx.fillStyle = th.colors[i % th.colors.length]; ctx.fillRect(lx, Y + f * 0.4, f * 1.2, f * 0.36); lx += f * 1.6;
+    ctx.fillStyle = th.ink; ctx.fillText(s.label, lx, Y + f * 0.6); lx += ctx.measureText(s.label).width + f * 1.2; });
+  if (c.band) { ctx.fillStyle = th.band; ctx.fillRect(lx, Y + f * 0.1, f * 1.2, f); ctx.strokeStyle = th.bandLine; ctx.lineWidth = th.lw / 2; ctx.strokeRect(lx, Y + f * 0.1, f * 1.2, f); lx += f * 1.6;
+    ctx.fillStyle = th.ink; ctx.fillText('Target', lx, Y + f * 0.6); lx += ctx.measureText('Target').width + f * 1.2; }
+  if (c.marks.length) { ctx.strokeStyle = th.mark; ctx.lineWidth = th.lw / 2; ctx.setLineDash([f * 0.3, f * 0.25]); ctx.beginPath(); ctx.moveTo(lx + f * 0.6, Y); ctx.lineTo(lx + f * 0.6, Y + f * 1.2); ctx.stroke(); ctx.setLineDash([]);
+    lx += f * 1.4; ctx.fillStyle = th.ink; ctx.fillText('Adjustment', lx, Y + f * 0.6); }
+  // band + grid
+  if (c.band) {
+    const top = b.max != null ? ys(b.max) : py, bot = b.min != null ? ys(b.min) : py + ph;
+    ctx.fillStyle = th.band; ctx.fillRect(px, Math.max(py, top), pw, Math.min(py + ph, bot) - Math.max(py, top));
+  }
+  ctx.font = font(); ctx.lineWidth = Math.max(1, th.lw / 3);
+  for (let v = Math.ceil(lo / step) * step; v <= hi + 1e-9; v += step) {
+    const yy = ys(v); ctx.strokeStyle = th.line; ctx.beginPath(); ctx.moveTo(px, yy); ctx.lineTo(px + pw, yy); ctx.stroke();
+    ctx.fillStyle = th.muted; ctx.textAlign = 'right'; ctx.fillText(fmtNum(v, dec), px - f * 0.4, yy);
+  }
+  if (c.band) { ctx.strokeStyle = th.bandLine; ctx.lineWidth = th.lw / 2; ctx.setLineDash([f * 0.4, f * 0.3]);
+    [b.min, b.max].filter(v => v != null).forEach(v => { const yy = ys(v); ctx.beginPath(); ctx.moveTo(px, yy); ctx.lineTo(px + pw, yy); ctx.stroke(); }); ctx.setLineDash([]); }
+  // x axis: day labels
+  const days = (c.t1 - c.t0) / 864e5, every = days <= 8 ? 1 : days <= 16 ? 2 : days <= 35 ? 7 : days <= 100 ? 14 : 30;
+  ctx.fillStyle = th.muted; ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+  for (let i = 0; i <= days; i += every) { const d = new Date(c.t0); d.setDate(d.getDate() + i); const t = d.getTime(); if (t > c.t1) break;
+    ctx.strokeStyle = th.line; ctx.beginPath(); ctx.moveTo(xs(t), py + ph); ctx.lineTo(xs(t), py + ph + f * 0.3); ctx.stroke();
+    ctx.fillText(`${d.getMonth() + 1}/${d.getDate()}`, Math.min(px + pw - f, Math.max(px + f, xs(t))), py + ph + f * 0.5); }
+  ctx.strokeStyle = th.muted; ctx.lineWidth = Math.max(1, th.lw / 3); ctx.beginPath(); ctx.moveTo(px, py + ph); ctx.lineTo(px + pw, py + ph); ctx.stroke();
+  // adjustment markers
+  ctx.save(); ctx.beginPath(); ctx.rect(px, Y, pw, H); ctx.clip();
+  ctx.font = font('600'); ctx.textAlign = 'left'; ctx.textBaseline = 'top';
+  c.marks.forEach((m, i) => { const x = xs(m.t); ctx.strokeStyle = th.mark; ctx.lineWidth = th.lw / 2; ctx.setLineDash([f * 0.3, f * 0.25]);
+    ctx.beginPath(); ctx.moveTo(x, py); ctx.lineTo(x, py + ph); ctx.stroke(); ctx.setLineDash([]);
+    const t = m.label.length > 28 ? m.label.slice(0, 27) + '…' : m.label, w = ctx.measureText(t).width, tx = x + w + f * 0.6 > px + pw ? x - w - f * 0.4 : x + f * 0.3;
+    ctx.fillStyle = th.bg; ctx.globalAlpha = .85; ctx.fillRect(tx - f * 0.15, py + f * 0.2 + (i % 2) * f * 1.3, w + f * 0.3, f * 1.15); ctx.globalAlpha = 1;
+    ctx.fillStyle = th.mark; ctx.fillText(t, tx, py + f * 0.28 + (i % 2) * f * 1.3); });
+  ctx.restore();
+  // series
+  c.series.forEach((s, i) => {
+    const col = th.colors[i % th.colors.length], pts = [...s.pts].sort((a, b2) => a.t - b2.t);
+    ctx.strokeStyle = col; ctx.lineWidth = th.lw; ctx.lineJoin = 'round'; ctx.beginPath();
+    pts.forEach((p, k) => k ? ctx.lineTo(xs(p.t), ys(p.v)) : ctx.moveTo(xs(p.t), ys(p.v))); ctx.stroke();
+    pts.forEach(p => { ctx.beginPath(); ctx.arc(xs(p.t), ys(p.v), th.dot, 0, Math.PI * 2); ctx.fillStyle = col; ctx.fill();
+      if (p.out) { ctx.beginPath(); ctx.arc(xs(p.t), ys(p.v), th.dot * 1.9, 0, Math.PI * 2); ctx.strokeStyle = th.bad; ctx.lineWidth = th.lw * 0.7; ctx.stroke(); } });
+  });
+  if (!vals.length) { ctx.fillStyle = th.muted; ctx.font = font('italic'); ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('No tests in this range', px + pw / 2, py + ph / 2); }
+  ctx.restore();
+}
+
+/** Draw the doc's charts into the <canvas data-chart> elements shown on screen, in the current colours. */
+export function drawCharts(root, doc) {
+  const css = getComputedStyle(document.documentElement), v = n => css.getPropertyValue(n).trim(), dpr = window.devicePixelRatio || 1;
+  const dark = document.documentElement.dataset.theme === 'dark';
+  root.querySelectorAll('canvas[data-chart]').forEach(cv => {
+    const s = doc.sections[Number(cv.dataset.chart)]; if (!s || !s.chart) return;
+    const w = cv.clientWidth || 320, h = 230; cv.width = w * dpr; cv.height = h * dpr; cv.style.height = h + 'px';
+    const ctx = cv.getContext('2d'); ctx.clearRect(0, 0, cv.width, cv.height);
+    drawChart(ctx, 0, 0, cv.width, cv.height, s.chart, { fs: 11.5 * dpr, lw: 2.2 * dpr, dot: 3.4 * dpr, ink: v('--text'), muted: v('--muted'), line: v('--line'),
+      band: dark ? 'rgba(108,192,112,.13)' : 'rgba(46,125,50,.10)', bandLine: v('--ok'), colors: [v('--navy'), v('--accent') || '#E07B00'], mark: dark ? '#C3A6F0' : '#7B4FB8', bad: v('--bad'), bg: v('--card') });
+  });
+}
+
 function roundRect(c, x, y, w, h, r) { c.beginPath(); c.moveTo(x + r, y); c.arcTo(x + w, y, x + w, y + h, r); c.arcTo(x + w, y + h, x, y + h, r); c.arcTo(x, y + h, x, y, r); c.arcTo(x, y, x + w, y, r); c.closePath(); }
 
 /* ---------- minimal PDF: one JPEG image per landscape letter page ---------- */
