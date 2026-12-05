@@ -104,10 +104,18 @@ export async function shareFiles(files, title) {
   return 'downloaded';
 }
 
+/**
+ * Let the user pick a file. The input is attached to the page (iOS can ignore the choice otherwise),
+ * and no type filter is used by default because iOS greys out .json files saved by other apps.
+ */
 export function pickFile(accept) {
   return new Promise(res => {
-    const i = document.createElement('input'); i.type = 'file'; i.accept = accept || '';
-    i.onchange = () => res(i.files && i.files[0] ? i.files[0] : null);
+    const i = document.createElement('input'); i.type = 'file'; if (accept) i.accept = accept;
+    i.style.cssText = 'position:fixed;left:-1000px;top:0;opacity:0';
+    document.body.appendChild(i);
+    const done = f => { i.remove(); res(f); };
+    i.addEventListener('change', () => done(i.files && i.files[0] ? i.files[0] : null));
+    i.addEventListener('cancel', () => done(null));
     i.click();
   });
 }

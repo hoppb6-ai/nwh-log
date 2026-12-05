@@ -60,9 +60,11 @@ let pending = null;
 act({
   'backup-save': saveBackup,
   'restore-file': async () => {
-    const f = await pickFile('.json,application/json'); if (!f) return;
-    try { restorePreview(parseBackup(JSON.parse(await f.text())), f.name); }
-    catch (e) { toast(e instanceof SyntaxError ? 'That file is not valid JSON' : e.message, 4000); }
+    const f = await pickFile(); if (!f) return;
+    let text;
+    try { text = await f.text(); } catch (e) { return toast(`Couldn't read "${f.name}". If it's in iCloud, open it once in Files so it downloads, then try again.`, 6000); }
+    try { restorePreview(parseBackup(JSON.parse(text.replace(/^\uFEFF/, ''))), f.name); }
+    catch (e) { toast(e instanceof SyntaxError ? `"${f.name}" is not a backup file (not JSON)` : e.message, 5000); }
   },
   'restore-go': async () => {
     if (!pending) return;
