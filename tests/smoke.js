@@ -117,6 +117,7 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails.p
   ok(cs2.n === 6 && cs2.a === 2, 'six tests and two adjustments saved ' + JSON.stringify(cs2));
   ok(await pg.evaluate(d => { const it = JSON.parse(localStorage.getItem('nwh4.data')).days[d].items; return it.samples.done && it.wscheck.done; }, tday), 'test ticks the sample checklist items');
   await shot('chem'); await pg.screenshot({ path: `${OUT}/chem-full.png`, fullPage: true });
+  { const [dl] = await Promise.all([pg.waitForEvent('download', { timeout: 10000 }), click('[data-act="chem-png"]')]); const p = `${OUT}/chem-cards.png`; await dl.saveAs(p); ok(fs.statSync(p).size > 5000, 'chem cards PNG ' + dl.suggestedFilename()); }
   await click('[data-act="go"][data-to="chemrep"]'); await pg.waitForTimeout(400);
   await click('[data-act="cr-key"][data-k="7"]'); await pg.waitForTimeout(400);
   await pg.screenshot({ path: `${OUT}/chemrep.png`, fullPage: true });

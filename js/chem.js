@@ -4,6 +4,8 @@ import { route, act, go, render, cur } from './ui.js';
 import { $, esc, uid, ymd, md, mdy, nowHM, fmtNum, stampMs, parseYmd, openSheet, closeSheet, toast, haptic } from './util.js';
 import { timeField, readTime } from './fields.js';
 import { setItem } from './today.js';
+import { shareCanvas, SHARE } from './exports.js';
+import { chemCards, defaultFrom } from './cards.js';
 
 /* ---------- definitions ---------- */
 
@@ -103,7 +105,8 @@ route('chem', {
     const feed = [...records().map(r => ({ r, k: 't' })), ...adjustments().map(r => ({ r, k: 'a' }))].sort((a, b) => byStamp(b.r, a.r)).slice(0, 20);
     return `${groups.map(g => `<div class="sec-head"><h2>${esc(groupName(g))}</h2></div><div class="tiles two">${T.filter(t => t.g === g).map(tile).join('')}</div>`).join('')}
       <div class="btn-row"><button data-act="chem-new">${testsOn(ymd()).length ? "Edit today's test" : '＋ Log test'}</button><button class="secondary" data-act="adj-new">${WRENCH} Log adjustment</button></div>
-      <button class="card action" data-act="go" data-to="chemrep"><span class="action-ico">${CHART}</span><span class="lbl"><b>Chem report</b><small>Targets, trends and adjustments · share as PNG</small></span><span class="chev">›</span></button>
+      <button class="wide chem-share" data-act="chem-png">${SHARE} Share chem PNG</button>
+      <button class="card action" data-act="go" data-to="chemrep"><span class="action-ico">${CHART}</span><span class="lbl"><b>Chem report</b><small>Pick dates · trend charts · PNG, PDF or CSV</small></span><span class="chev">›</span></button>
       <div class="sec-head"><h2>Recent</h2></div>
       <div class="card list">${feed.length ? feed.map(({ r, k }) => k === 't'
         ? `<button class="hrow" data-act="chem-edit" data-id="${r.id}"><span class="lbl">${miniGrid(r)}${r.note ? `<small class="note">${esc(r.note)}</small>` : ''}</span><span class="stamp">${md(r.date)}<br>${esc(r.time || '')}</span></button>`
@@ -144,6 +147,7 @@ function tickSamples(day, time) {
 }
 
 act({
+  'chem-png': async el => { el.disabled = true; const d = ymd(); await shareCanvas(chemCards(defaultFrom(d), d)); el.disabled = false; },
   'chem-new': el => { const day = el.dataset.day || (cur().name === 'today' && cur().params.day) || ymd(), ex = testsOn(day).pop(); testSheet(ex || null, day); },
   'chem-edit': el => { const r = S().chem.find(x => x.id === el.dataset.id); if (r) testSheet(r); },
   'chem-live': el => chemLive(el.dataset.t),

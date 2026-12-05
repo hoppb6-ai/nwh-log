@@ -6,7 +6,8 @@ import { $, esc, ymd, addDays, parseYmd, mdy, md, longDate, nowHM, normTime, fmt
 import { activeRunCard } from './procs.js';
 import { timeField, readTime } from './fields.js';
 import { chemTodayHtml } from './chem.js';
-import { exportDoc, dailyDoc, SHARE } from './exports.js';
+import { shareCanvas, SHARE } from './exports.js';
+import { meterCards, defaultFrom } from './cards.js';
 
 const dayData = day => (S().days[day] || {}).items || {};
 const item = (day, id) => dayData(day)[id] || {};
@@ -97,7 +98,7 @@ route('today', {
         ${mDone < ms.length ? '<button class="small" data-act="meter-seq">Enter readings</button>' : ''}</div>
         <div class="card list">${ms.map(m => meterRow(day, m)).join('')}</div></section>
       ${chemTodayHtml(day)}
-      <div class="btn-row share-row"><button data-act="today-png">${SHARE} Share day as PNG</button><button class="secondary" data-act="report-open">${ICON.doc} Report</button></div>
+      <div class="btn-row share-row"><button data-act="today-png">${SHARE} Share meter PNG</button><button class="secondary" data-act="report-open">${ICON.doc} Report</button></div>
       <button class="link-btn center-btn" data-act="round-start">${ICON.play} Guided round</button>`;
     popId = null;
     return html;
@@ -122,7 +123,7 @@ act({
   'meter-seq': () => { const day = today(), first = meters().find(m => item(day, m.id).value == null); if (first) meterSheet(day, first.id, true); },
   'round-start': () => go('round', { day: today(), i: 0 }),
   'report-open': () => go('report', { day: today() }),
-  'today-png': async el => { el.disabled = true; await exportDoc(dailyDoc(today()), 'png'); el.disabled = false; },
+  'today-png': async el => { el.disabled = true; const d = today(); await shareCanvas(meterCards(defaultFrom(d), d)); el.disabled = false; },
 });
 
 /* ---------- plain item sheet ---------- */

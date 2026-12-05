@@ -4,6 +4,7 @@ import { route, act, go, cur, pageHead } from './ui.js';
 import { esc, ymd, addDays, mdy, md, longDate, fmtNum, decOf, parseYmd, shareFiles, toast } from './util.js';
 import { meters, items, series, compare, dayFlags } from './meters.js';
 import { progress } from './today.js';
+import { meterCards, chemCards } from './cards.js';
 import { chemDoc, chemDaySections, chemDayOff, records as chemRecords } from './chem.js';
 
 /* A document is { title, subtitle, summary: [text | { t, warn }], sections: [{ heading, cols: [{ label, w, align }], rows: [[cell]], flagCells: Set<"row:col">, totalRow } | { heading, chart }] } */
@@ -64,7 +65,7 @@ export function rangeDoc(kind, from, to) {
     });
     const tot = ['Total', ...ms.flatMap(m => { const s = series(m.id).filter(r => r.day >= from && r.day <= to); const t = s.length > 1 ? s[s.length - 1].value - s[0].value : null; return ['', t != null ? fmtNum(t, m.hours ? 2 : 0) : '']; })];
     const short = l => l.replace(/ meter( reading)?$/i, '').replace(/ Gas Meter$/, ' gas').replace(/ hour$/i, ' hrs');
-    return { title: 'Meter readings', subtitle: range, file: `NWH-Meters-${from}-to-${to}`,
+    return { title: 'Meter readings', subtitle: range, file: `NWH-Meters-${from}-to-${to}`, cards: () => meterCards(from, to),
       sections: [{ heading: '', cols: [{ label: 'Date', w: 1 }, ...ms.flatMap(m => [{ label: short(m.label), w: 1.6, align: 'r' }, { label: m.hours ? 'Ran' : 'Used', w: 1.1, align: 'r' }])], rows: rows.length ? [...rows, tot] : [], flagCells: flags, totalRow: true }],
       summary: [`${rows.length} days with readings`, nFlag ? `${nFlag} reading${nFlag > 1 ? 's' : ''} to check (highlighted)` : 'No readings to check'] };
   }
@@ -111,7 +112,7 @@ route('chemrep', {
   tab: 'chem',
   render: ({ key = '30', from, to }) => {
     if (key !== 'custom') { to = ymd(); const n = { 7: 6, 14: 13, 30: 29, 90: 89 }[key]; from = n != null ? addDays(to, -n) : (chemRecords()[0] || { date: addDays(to, -29) }).date; }
-    lastDoc = chemDoc(from, to);
+    lastDoc = Object.assign(chemDoc(from, to), { cards: () => chemCards(from, to) });
     return `${pageHead('Chem report')}
       <div class="seg wrap">${[['7', '7 days'], ['14', '14 days'], ['30', '30 days'], ['90', '90 days'], ['all', 'All'], ['custom', 'Custom']].map(([k, l]) => `<button data-act="cr-key" data-k="${k}" class="${key === k ? 'on' : ''}">${l}</button>`).join('')}</div>
       ${key === 'custom' ? `<div class="grid2"><label>From<input type="date" value="${from}" data-change="cr-from"></label><label>To<input type="date" value="${to}" data-change="cr-to"></label></div>` : ''}
@@ -147,10 +148,20 @@ act({
   'cr-to': el => el.value && go('chemrep', Object.assign({}, P(), { to: el.value }), { replace: true }),
 });
 
+/** Share one rendered card image ({ canvas, file }) as a PNG. */
+export async function shareCanvas({ canvas, file }) {
+  try {
+    const blob = await new Promise(res => canvas.toBlob(res, 'image/png'));
+    const r = await shareFiles([new File([blob], file + '.png', { type: 'image/png' })], file);
+    if (r !== 'cancelled') toast('PNG ready');
+  } catch (e) { console.error(e); toast('Export failed: ' + e.message); }
+}
+
 /** Share a document as PNG (one tall image), PDF (letter pages) or CSV. */
 export async function exportDoc(doc, f) {
   try {
     let files;
+    if (f === 'png' && doc.cards) return await shareCanvas(doc.cards());
     if (f === 'csv') files = [new File([toCsv(doc)], doc.file + '.csv', { type: 'text/csv' })];
     else {
       const pages = renderPages(doc, { tall: f === 'png' });
