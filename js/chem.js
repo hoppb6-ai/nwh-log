@@ -17,7 +17,7 @@ export const KINDS = {
 };
 export const ADJ = { scav: 'Oxygen scavenger', volamene: 'Vola-mene', blowdown: 'Blowdown', other: 'Other' };
 /** Chemical feed pumps: one per chemical for the whole system. Stroke and speed 0–100 in steps of 5. */
-export const PUMPS = { scav: { name: 'Oxygen scavenger pump', kind: 'sulfite' }, volamene: { name: 'Vola-mene pump', kind: 'ph' } };
+export const PUMPS = { scav: { name: 'BWT-239 pump (oxygen scavenger)', kind: 'sulfite' }, volamene: { name: 'Vola-mene pump', kind: 'ph' } };
 const STEP = 5;
 /** Latest stroke/speed setting logged for a pump, or null. */
 export const pumpNow = (w, upTo) => [...S().chemAdj].filter(a => a.what === w && a.stroke != null && (!upTo || (a.date + (a.time || '')) <= upTo)).sort((a, b) => (a.date + (a.time || '')).localeCompare(b.date + (b.time || ''))).pop() || null;
