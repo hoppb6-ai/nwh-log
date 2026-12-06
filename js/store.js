@@ -3,7 +3,7 @@ import { clone, uid, ymd, validHM, toast } from './util.js';
 
 export const APP = 'nwh-log';
 export const SCHEMA = 2;
-export const VERSION = '4.10.0';
+export const VERSION = '4.11.0';
 
 const KEY = 'nwh4.data';
 const META = 'nwh4.meta';
