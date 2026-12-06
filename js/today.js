@@ -99,7 +99,8 @@ route('today', {
         <div class="card list">${ms.map(m => meterRow(day, m)).join('')}</div></section>
       ${chemTodayHtml(day)}
       <div class="btn-row share-row"><button data-act="today-png">${SHARE} Share meter PNG</button><button class="secondary" data-act="report-open">${ICON.doc} Report</button></div>
-      <button class="link-btn center-btn" data-act="round-start">${ICON.play} Guided round</button>`;
+      <button class="link-btn center-btn" data-act="round-start">${ICON.play} Guided round</button>
+      <button class="link-btn center-btn" data-act="past-open">${ICON.doc} Enter readings for a past day</button>`;
     popId = null;
     return html;
   },
@@ -122,6 +123,22 @@ act({
   'meter-edit': el => meterSheet(today(), el.dataset.id),
   'meter-seq': () => { const day = today(), first = meters().find(m => item(day, m.id).value == null); if (first) meterSheet(day, first.id, true); },
   'round-start': () => go('round', { day: today(), i: 0 }),
+  'past-open': () => {
+    const d = today() < ymd() ? today() : addDays(ymd(), -1);
+    openSheet('Enter a past day', `<p class="muted">For readings someone else took, or ones you wrote on paper first.</p>
+      <label for="pDay">Log day</label><input type="date" id="pDay" value="${d}" max="${ymd()}">
+      ${timeField('pTime', '')}
+      <p class="muted small">The time they were read. It fills in for every meter, and you can change it on any one.</p>
+      <div class="btn-row"><button data-act="past-go" data-primary>Start entering ›</button></div>`);
+  },
+  'past-go': () => {
+    const day = $('#pDay').value; if (!day) { toast('Pick a date'); return; }
+    if (day > ymd()) { toast('That date is in the future'); return; }
+    let time; try { time = readTime('pTime'); } catch (e) { return; }
+    closeSheet(); go('today', { day }, { replace: true });
+    const ms = meters(), first = ms.find(m => item(day, m.id).value == null) || ms[0];
+    if (first) meterSheet(day, first.id, true, time);
+  },
   'report-open': () => go('report', { day: today() }),
   'today-png': async el => { el.disabled = true; const d = today(); await shareCanvas(meterCards(defaultFrom(d), d)); el.disabled = false; },
 });
@@ -153,8 +170,8 @@ function previewSeries(id, day, val, readDate, time) {
   return ser.sort((a, b) => a.day.localeCompare(b.day));
 }
 
-export function meterSheet(day, id, seq) {
-  mctx = { day, id, seq: !!seq };
+export function meterSheet(day, id, seq, defTime = '') {
+  mctx = { day, id, seq: !!seq, defTime };
   const m = meterDef(id), r = item(day, id), ms = meters(), idx = ms.findIndex(x => x.id === id);
   const prev = series(id).filter(x => x.day < day).pop();
   const cmp = compare(id, day), flagged = cmp && cmp.flags.length > 0;
@@ -168,7 +185,7 @@ export function meterSheet(day, id, seq) {
       <button type="button" data-act="rd-opt" data-v="next" class="${opt === 'next' ? 'on' : ''}">Next day ${md(addDays(day, 1))}</button>
       <button type="button" data-act="rd-opt" data-v="other" class="${opt === 'other' ? 'on' : ''}">Other</button></div>
     <input type="date" id="mDate" value="${rd}" ${opt === 'other' ? '' : 'hidden'} data-change="meter-preview">
-    ${timeField('mTime', r.time || (r.value == null && day === ymd() ? nowHM() : ''))}
+    ${timeField('mTime', r.time || (r.value == null ? defTime || (day === ymd() ? nowHM() : '') : ''))}
     <label>Note</label><input id="mNote" value="${esc(r.note || '')}" placeholder="Optional, e.g. Boiler off">
     <div class="btn-row">${seq && idx < ms.length - 1 ? '<button data-act="meter-save" data-next="1" data-primary>Save & next ›</button>' : '<button data-act="meter-save" data-primary>Save</button>'}
       ${r.value != null || r.note ? '<button class="danger secondary" data-act="meter-clear">Clear</button>' : ''}</div>
@@ -197,13 +214,18 @@ function saveMeter(next) {
   if (val != null) {
     const c = compare(mctx.id, mctx.day, previewSeries(mctx.id, mctx.day, val, readDate, time));
     if (c && c.diff != null && c.diff < 0 && !confirm(`${fmtNum(val)} is lower than the previous reading (${fmtNum(c.prev.value)}). Save anyway?`)) return false;
+    // Catch bad read dates/times now, not weeks later: check this reading and the one after it.
+    const ser = previewSeries(mctx.id, mctx.day, val, readDate, time), nxt = ser.find(r => r.day > mctx.day);
+    const probs = [...(c ? c.flags.filter(f => !/^Lower than/.test(f)) : []),
+      ...(nxt ? (compare(mctx.id, nxt.day, ser) || { flags: [] }).flags.filter(f => !/^Read date/.test(f)).map(f => `Next reading (log ${md(nxt.day)}): ${f}`) : [])];
+    if (probs.length && !confirm(`Check the read date and time:\n\n• ${probs.join('\n• ')}\n\nSave anyway?`)) return false;
   }
   const { day, id, seq } = mctx, note = $('#mNote').value.trim();
   // Editing a reading clears an earlier "checked" mark so the new value is checked again.
   setItem(day, id, { value: val, readDate: val != null && readDate !== day ? readDate : null, time, note, done: val != null || !!note, reviewed: null });
   haptic();
   const ms = meters(), i = ms.findIndex(x => x.id === id);
-  if (next && ms[i + 1]) { render(); meterSheet(day, ms[i + 1].id, seq); return true; }
+  if (next && ms[i + 1]) { render(); meterSheet(day, ms[i + 1].id, seq, mctx.defTime); return true; }
   closeSheet(); render(); toast('Reading saved');
   return true;
 }

@@ -53,11 +53,13 @@ export function compare(id, day, ser = series(id)) {
   const dayGap = daysBetween(prev.date, cur.date);
 
   if (cur.date < prev.date || (hours != null && hours <= 0)) flags.push(`Read ${md(cur.date)}${cur.time ? ' ' + cur.time : ''} is not after the previous read ${md(prev.date)}${prev.time ? ' ' + prev.time : ''}`);
+  // Two different log days read within the hour almost always means one read date is wrong (e.g. "Next day" picked by mistake).
+  if (hours != null && hours > 0 && hours < 1 && prev.day !== cur.day) flags.push(`Read only ${Math.round(hours * 60)} min after the reading for log day ${md(prev.day)} — one of the read dates is probably wrong`);
   if (diff < 0) flags.push(`Lower than the previous reading (${fmtNum(prev.value, def.dec || 0)} on ${md(prev.date)}) — typo or meter rollover?`);
   if (def.hours && hours != null && hours > 0 && diff > hours + 0.25) flags.push(`Ran ${fmtNum(diff, 2)} hrs but only ${fmtNum(hours, 1)} hrs passed between reads`);
   if (!def.hours && diff > 0) {
     const typ = typicalPerDay(id, ser), span = hours != null && hours > 0 ? hours / 24 : Math.max(dayGap, 1);
-    if (typ && span < 0.25 && diff > typ * Math.max(span, 0.05) * 4 + typ * 0.1) flags.push(`Used ${fmtNum(diff)} in only ${fmtNum(hours, 1)} hrs (typical is ${fmtNum(typ)}/day) — check the read date`);
+    if (typ && span < 0.25 && diff > typ * Math.max(span, 0.05) * 4 + typ * 0.1) flags.push(`Used ${fmtNum(diff)}${def.per ? ' ' + (def.count || 'counts') : ''} in only ${fmtNum(hours, 1)} hrs (typical is ${fmtNum(typ)}/day) — check the read date`);
   }
 
   const over = hours != null ? ` over ${fmtNum(hours, 1)} hrs` : dayGap > 1 ? ` since ${md(prev.date)}` : '';
