@@ -359,3 +359,20 @@ a.row { text-decoration: none; }
 .bar { display: block; height: 8px; border-radius: 4px; background: var(--line); margin-top: 8px; overflow: hidden; }
 .bar i { display: block; height: 100%; background: var(--ok); border-radius: 4px; } .bar i.amb { background: var(--amb); } .bar i.bad { background: var(--bad, #C0392B); }
 .bad-t { color: var(--bad, #C0392B); font-weight: 650; }
+/* feed pumps */
+.pump-card { display: block; width: 100%; text-align: left; color: var(--text); font-weight: 400; }
+.pump-head { display: flex; justify-content: space-between; gap: 8px; align-items: baseline; margin-bottom: 6px; }
+.pump-chart { width: 100%; height: auto; display: block; }
+.pump-chart .grid { stroke: var(--line); stroke-width: 1; } .pump-chart .ax { font-size: 9px; fill: var(--muted); }
+.pump-chart .band { fill: var(--ok); opacity: .12; }
+.pump-chart polyline { fill: none; stroke-width: 2; stroke-linejoin: round; }
+.pump-chart .pump-stroke { stroke: var(--navy); } .pump-chart .pump-speed { stroke: #E07B00; stroke-dasharray: 5 3; }
+.pump-chart .chem-line { stroke-width: 1.2; opacity: .8; fill: none; } .pump-chart .chem-line.c0 { stroke: var(--ok); } .pump-chart .chem-line.c1 { stroke: #8E5BB5; }
+.pump-chart .chem-dot.c0 { fill: var(--ok); } .pump-chart .chem-dot.c1 { fill: #8E5BB5; }
+.pump-chart .chem-dot { stroke: none; }
+.pump-legend { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 12.5px; color: var(--muted); margin: 6px 0 2px; }
+.pump-legend i { display: inline-block; width: 14px; height: 3px; border-radius: 2px; vertical-align: middle; margin-right: 5px; }
+.pump-legend i.stroke { background: var(--navy); } .pump-legend i.speed { background: #E07B00; } .pump-legend i.c0 { background: var(--ok); } .pump-legend i.c1 { background: #8E5BB5; }
+.steppers { padding: 4px 16px; } .stepper { display: flex; align-items: center; gap: 10px; padding: 8px 0; } .stepper + .stepper { border-top: 1px solid var(--line); }
+.stepper .lbl { flex: 1; font-weight: 600; } .stepper .lbl small { display: block; font-weight: 400; color: var(--muted); }
+.stepper button { min-width: 56px; } .step-val { min-width: 44px; text-align: center; font-size: 24px; } .step-val.changed { color: #E07B00; }

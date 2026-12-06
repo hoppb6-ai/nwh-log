@@ -16,6 +16,11 @@ export const KINDS = {
   ph: { title: 'Condensate pH', drives: 'Vola-mene', low: 'raise Vola-mene feed', high: 'lower Vola-mene feed', adj: 'volamene' },
 };
 export const ADJ = { scav: 'Oxygen scavenger', volamene: 'Vola-mene', blowdown: 'Blowdown', other: 'Other' };
+/** Chemical feed pumps: one per chemical for the whole system. Stroke and speed 0–100 in steps of 5. */
+export const PUMPS = { scav: { name: 'Oxygen scavenger pump', kind: 'sulfite' }, volamene: { name: 'Vola-mene pump', kind: 'ph' } };
+const STEP = 5;
+/** Latest stroke/speed setting logged for a pump, or null. */
+export const pumpNow = (w, upTo) => [...S().chemAdj].filter(a => a.what === w && a.stroke != null && (!upTo || (a.date + (a.time || '')) <= upTo)).sort((a, b) => (a.date + (a.time || '')).localeCompare(b.date + (b.time || ''))).pop() || null;
 
 export const tests = () => S().settings.chem.tests;
 const has = x => x != null && x !== '' && !isNaN(x);
@@ -58,7 +63,7 @@ export function latestFor(id, upTo) {
   return l[l.length - 1] || null;
 }
 export const ptTime = r => stampMs(r.date, r.time) ?? parseYmd(r.date).getTime() + 12 * 3600e3;
-export const adjText = (a, what = true) => [what && (ADJ[a.what] || a.what), a.b ? (a.b === 'both' ? 'both boilers' : groupShort(a.b)) : '', a.change].filter(Boolean).join(' · ');
+export const adjText = (a, what = true) => [what && (ADJ[a.what] || a.what), PUMPS[a.what] ? '' : a.b ? (a.b === 'both' ? 'both boilers' : groupShort(a.b)) : '', a.stroke != null ? `Stroke ${a.stroke} · Speed ${a.speed}` : '', a.change].filter(Boolean).join(' · ');
 
 /* ---------- small pieces ---------- */
 function spark(t) {
@@ -107,6 +112,7 @@ route('chem', {
       <div class="btn-row"><button data-act="chem-new">${testsOn(ymd()).length ? "Edit today's test" : '＋ Log test'}</button><button class="secondary" data-act="adj-new">${WRENCH} Log adjustment</button></div>
       <button class="wide chem-share" data-act="chem-png">${SHARE} Share chem PNG</button>
       <button class="card action" data-act="go" data-to="chemrep"><span class="action-ico">${CHART}</span><span class="lbl"><b>Chem report</b><small>Pick dates · trend charts · PNG, PDF or CSV</small></span><span class="chev">›</span></button>
+      <div class="sec-head"><h2>Feed pumps</h2><span class="count">last 30 days</span></div>${Object.keys(PUMPS).map(pumpCard).join('')}
       <div class="sec-head"><h2>Recent</h2></div>
       <div class="card list">${feed.length ? feed.map(({ r, k }) => k === 't'
         ? `<button class="hrow" data-act="chem-edit" data-id="${r.id}"><span class="lbl">${miniGrid(r)}${r.note ? `<small class="note">${esc(r.note)}</small>` : ''}</span><span class="stamp">${md(r.date)}<br>${esc(r.time || '')}</span></button>`
@@ -114,6 +120,41 @@ route('chem', {
         : '<p class="muted pad">No tests yet. Tap <b>Log test</b> after you run your samples.</p>'}</div>`;
   },
 });
+/* ---------- feed pump settings vs. the test they drive ---------- */
+function pumpCard(w) {
+  const P = PUMPS[w], now = pumpNow(w), days = 30, t1 = Date.now(), t0 = t1 - days * 864e5;
+  const W = 320, H = 130, L = 26, R = 30, T = 8, B = 20, pw = W - L - R, ph = H - T - B;
+  const x = t => (L + Math.max(0, Math.min(1, (t - t0) / (t1 - t0))) * pw).toFixed(1), yP = v => (T + (1 - v / 100) * ph).toFixed(1);
+  // Pump settings as step lines: the setting in force at the start of the window, then each change.
+  const ch = adjustments().filter(a => a.what === w && a.stroke != null);
+  const before = ch.filter(a => ptTime(a) < t0).pop(), inWin = ch.filter(a => ptTime(a) >= t0);
+  const steps = k => { const pts = []; let v = before ? before[k] : null; if (v != null) pts.push([t0, v]);
+    inWin.forEach(a => { if (v != null) pts.push([ptTime(a), v]); v = a[k]; pts.push([ptTime(a), v]); }); if (v != null) pts.push([t1, v]);
+    return pts.length ? `<polyline class="pump-${k}" points="${pts.map(([t, v]) => `${x(t)},${yP(v)}`).join(' ')}"/>` : ''; };
+  // The chemistry it drives, on its own scale (right axis), with the target band.
+  const ts = tests().filter(t => t.kind === P.kind), recs = records().filter(r => ptTime(r) >= t0);
+  const vals = recs.flatMap(r => ts.map(t => r.v[t.id]).filter(has).map(Number)), t = ts[0];
+  let chem = '', axis = '';
+  if (t) {
+    const lo0 = Math.min(...vals, has(t.min) ? Number(t.min) : Infinity), hi0 = Math.max(...vals, has(t.max) ? Number(t.max) : -Infinity);
+    if (isFinite(lo0) && isFinite(hi0)) {
+      const pad = (hi0 - lo0) * 0.15 || 1, lo = lo0 - pad, hi = hi0 + pad, yC = v => (T + (1 - (v - lo) / (hi - lo)) * ph).toFixed(1);
+      const band = has(t.min) || has(t.max) ? `<rect class="band" x="${L}" width="${pw}" y="${yC(has(t.max) ? Number(t.max) : hi)}" height="${Math.max(0, yC(has(t.min) ? Number(t.min) : lo) - yC(has(t.max) ? Number(t.max) : hi))}"/>` : '';
+      chem = band + ts.map((tt, i) => { const p = recs.filter(r => has(r.v[tt.id])).map(r => `${x(ptTime(r))},${yC(Number(r.v[tt.id]))}`);
+        return p.length ? `<polyline class="chem-line c${i}" points="${p.join(' ')}"/>${p.map(q => `<circle class="chem-dot c${i}" cx="${q.split(',')[0]}" cy="${q.split(',')[1]}" r="2.6"/>`).join('')}` : ''; }).join('');
+      axis = `<text x="${W - R + 4}" y="${Number(yC(hi0)) + 3}" class="ax">${fmtV(t, hi0)}</text><text x="${W - R + 4}" y="${Number(yC(lo0)) + 3}" class="ax">${fmtV(t, lo0)}</text>`;
+    }
+  }
+  const grid = [0, 50, 100].map(v => `<line x1="${L}" x2="${L + pw}" y1="${yP(v)}" y2="${yP(v)}" class="grid"/><text x="${L - 4}" y="${Number(yP(v)) + 3}" class="ax" text-anchor="end">${v}</text>`).join('');
+  const legend = ts.length ? ts.map((tt, i) => `<span><i class="c${i}"></i>${esc(shortLabel(tt))}</span>`).join('') : '';
+  return `<button class="card pump-card" data-act="adj-new" data-v="${w}"><span class="pump-head"><b>${esc(P.name)}</b>
+      <span>${now ? `Stroke <b>${now.stroke}</b> · Speed <b>${now.speed}</b>` : '<span class="muted">Not set — tap to log</span>'}</span></span>
+    <svg class="pump-chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(P.name)} settings and ${esc(KINDS[P.kind].title)} over ${days} days">${grid}${chem}${steps('stroke')}${steps('speed')}${axis}
+      <text x="${L}" y="${H - 5}" class="ax">${md(ymd(new Date(t0)))}</text><text x="${L + pw}" y="${H - 5}" class="ax" text-anchor="end">today</text></svg>
+    <span class="pump-legend"><span><i class="stroke"></i>Stroke</span><span><i class="speed"></i>Speed</span>${legend}</span>
+    ${now ? `<small class="muted">Last change ${md(now.date)} ${esc(now.time || '')}${now.change ? ` · ${esc(now.change)}` : ''}</small>` : ''}</button>`;
+}
+
 const CHART = '<svg viewBox="0 0 24 24" class="ico" aria-hidden="true"><path d="M4 4v16h16"/><path d="M7 15l4-4 3 3 5-6"/></svg>';
 
 /* ---------- test sheet ---------- */
@@ -189,7 +230,8 @@ function adjSheet(rec, preset) {
   const bOpts = [...S().settings.boilers.map(x => [x.id, groupShort(x.id)]), ['both', 'Both'], ['', '—']];
   openSheet(rec ? 'Edit adjustment' : 'Log adjustment', `
     <label>What did you adjust?</label><div class="seg wrap" id="aWhat">${Object.entries(ADJ).map(([k, l]) => `<button type="button" data-act="adj-what" data-v="${k}" class="${what === k ? 'on' : ''}">${l}</button>`).join('')}</div>
-    <label>Boiler</label><div class="seg" id="aB">${bOpts.map(([k, l]) => `<button type="button" data-act="adj-b" data-v="${k}" class="${b === k ? 'on' : ''}">${esc(l)}</button>`).join('')}</div>
+    <div id="aPump"></div>
+    <div id="aBWrap"><label>Boiler</label><div class="seg" id="aB">${bOpts.map(([k, l]) => `<button type="button" data-act="adj-b" data-v="${k}" class="${b === k ? 'on' : ''}">${esc(l)}</button>`).join('')}</div></div>
     <label for="aChange">Change</label><input id="aChange" value="${esc(rec ? rec.change || '' : '')}" placeholder="e.g. pump 40% → 45%, or timer 20 → 30 s">
     <p id="aLast" class="muted small"></p>
     <div class="grid2"><label>Date<input type="date" id="aDate" value="${rec ? rec.date : ymd()}"></label><div>${timeField('aTime', rec ? rec.time : nowHM())}</div></div>
@@ -197,19 +239,39 @@ function adjSheet(rec, preset) {
     <div class="btn-row"><button data-act="adj-save" data-primary>Save</button>${rec ? '<button class="danger secondary" data-act="adj-del">Delete</button>' : '<button class="secondary" data-act="sheet-close">Cancel</button>'}</div>`);
   const showLast = () => { const w = $('#aWhat .on').dataset.v, l = lastOf(w); $('#aLast').textContent = l && (!rec || l.id !== rec.id) ? `Last ${ADJ[w].toLowerCase()} change: ${adjText(l)} (${mdy(l.date)})` : ''; };
   actx.showLast = showLast; showLast();
+  actx.rec = rec; actx.pump = {}; pumpFields();
+}
+/** Stroke / speed steppers for pump adjustments, starting from the setting in force before this change. */
+function pumpFields() {
+  const w = $('#aWhat .on').dataset.v, P = PUMPS[w], rec = actx.rec;
+  $('#aBWrap').hidden = !!P;
+  if (!P) { $('#aPump').innerHTML = ''; actx.pump = {}; return; }
+  const st = a => a.date + (a.time || ''), others = adjustments().filter(a => a.what === w && a.stroke != null && (!rec || a.id !== rec.id));
+  const was = (rec ? others.filter(a => st(a) <= st(rec)) : others).pop() || null;
+  actx.pump = { w, was, stroke: rec && rec.what === w && rec.stroke != null ? rec.stroke : was ? was.stroke : 50, speed: rec && rec.what === w && rec.speed != null ? rec.speed : was ? was.speed : 50 };
+  drawPump();
+}
+function drawPump() {
+  const p = actx.pump, row = k => `<div class="stepper"><span class="lbl">${k === 'stroke' ? 'Stroke' : 'Speed'}${p.was ? `<small>was ${p.was[k]}</small>` : ''}</span>
+    <button type="button" class="secondary" data-act="pump-step" data-k="${k}" data-d="-1" aria-label="${k} down 5">−5</button><b class="step-val${p.was && p.was[k] !== p[k] ? ' changed' : ''}">${p[k]}</b>
+    <button type="button" class="secondary" data-act="pump-step" data-k="${k}" data-d="1" aria-label="${k} up 5">+5</button></div>`;
+  $('#aPump').innerHTML = `<label>${esc(PUMPS[p.w].name)} setting (0–100, steps of 5)</label><div class="card steppers">${row('stroke')}${row('speed')}</div>`;
 }
 act({
   'adj-new': el => adjSheet(null, el.dataset.v),
   'adj-edit': el => { const r = S().chemAdj.find(x => x.id === el.dataset.id); if (r) adjSheet(r); },
-  'adj-what': el => { document.querySelectorAll('#aWhat button').forEach(b => b.classList.toggle('on', b === el)); actx.showLast(); },
+  'adj-what': el => { document.querySelectorAll('#aWhat button').forEach(b => b.classList.toggle('on', b === el)); actx.showLast(); pumpFields(); },
+  'pump-step': el => { const k = el.dataset.k, p = actx.pump; p[k] = Math.max(0, Math.min(100, Math.round((p[k] + Number(el.dataset.d) * STEP) / STEP) * STEP)); haptic(); drawPump(); },
   'adj-b': el => document.querySelectorAll('#aB button').forEach(b => b.classList.toggle('on', b === el)),
   'adj-save': () => {
     let time; try { time = readTime('aTime'); } catch (e) { return; }
-    const change = $('#aChange').value.trim(), note = $('#aNote').value.trim();
-    if (!change && !note) { toast('Describe the change'); $('#aChange').focus(); return; }
+    const change = $('#aChange').value.trim(), note = $('#aNote').value.trim(), w = $('#aWhat .on').dataset.v, p = PUMPS[w] ? actx.pump : null;
+    if (!p && !change && !note) { toast('Describe the change'); $('#aChange').focus(); return; }
+    if (p && p.was && p.was.stroke === p.stroke && p.was.speed === p.speed && !change && !note) { toast('Stroke and speed are unchanged'); return; }
     update(s => {
       const rec = actx.id ? s.chemAdj.find(x => x.id === actx.id) : null;
-      const out = Object.assign(rec || { id: uid('ca') }, { date: $('#aDate').value || ymd(), time: time || nowHM(), what: $('#aWhat .on').dataset.v, b: $('#aB .on').dataset.v, change });
+      const out = Object.assign(rec || { id: uid('ca') }, { date: $('#aDate').value || ymd(), time: time || nowHM(), what: w, b: p ? '' : $('#aB .on').dataset.v, change });
+      if (p) { out.stroke = p.stroke; out.speed = p.speed; } else { delete out.stroke; delete out.speed; }
       if (note) out.note = note; else delete out.note;
       if (!rec) s.chemAdj.push(out);
     });
