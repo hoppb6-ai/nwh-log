@@ -3,7 +3,7 @@ import { clone, uid, ymd, validHM, toast } from './util.js';
 
 export const APP = 'nwh-log';
 export const SCHEMA = 2;
-export const VERSION = '4.9.0';
+export const VERSION = '4.10.0';
 
 const KEY = 'nwh4.data';
 const META = 'nwh4.meta';
@@ -54,6 +54,7 @@ export function freshState() {
     activeRun: null, // procedure in progress
     chem: [],        // water tests { id, date, time, v: { testId: number }, note }
     chemAdj: [],
+    woodFeed: [],    // wood feed on/off { id, date, time, on, reason, note }
     silo: [],        // fuel silo soundings { id, date, time, down (ft of rope from the top hatch), note }     // chemical adjustments { id, date, time, what, b, change, note }
     procs: {},       // edited procedures by id (built-ins are used otherwise)
     legacy: {},      // data from features the old app had that this one does not show; kept in backups
@@ -80,7 +81,7 @@ function normalize(s) {
   const meterIds = s.settings.checklist.filter(i => i.meter).map(i => i.id);
   s.settings.meterOrder = [...new Set([...(s.settings.meterOrder || []).filter(id => meterIds.includes(id)), ...meterIds])];
   if (!s.settings.chem || !Array.isArray(s.settings.chem.tests) || !s.settings.chem.tests.length) s.settings.chem = { tests: clone(DEFAULT_CHEM) };
-  ['boilerLog', 'blowoff', 'fan', 'runs', 'chem', 'chemAdj', 'silo'].forEach(k => { if (!Array.isArray(s[k])) s[k] = []; });
+  ['boilerLog', 'blowoff', 'fan', 'runs', 'chem', 'chemAdj', 'silo', 'woodFeed'].forEach(k => { if (!Array.isArray(s[k])) s[k] = []; });
   return s;
 }
 

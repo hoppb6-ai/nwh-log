@@ -9,6 +9,8 @@ import { S, update } from './store.js';
 import { act, render, cur } from './ui.js';
 import { $, esc, md, ymd, addDays, fmtNum, openSheet, closeSheet, toast } from './util.js';
 import { series, compare, meterDef } from './meters.js';
+import { feedOffBetween } from './woodfeed.js';
+import { stampMs } from './util.js';
 
 export const DEFAULT_SPECIES = ['Red oak', 'Soft maple', 'Hard maple', 'Walnut'];
 const list = () => S().settings.species || DEFAULT_SPECIES;
@@ -33,12 +35,13 @@ export const lagDays = () => Number(S().settings.fuelLag ?? 7);
  * Returns { rows: [{ name, days, perDay }], steam: { days, perDay } | null, skipped: { turnover, noSpecies } }.
  */
 export function speciesStats() {
-  const def = meterDef('daybin'), out = { rows: [], steam: null, skipped: { turnover: 0, noSpecies: 0 } }; if (!def) return out;
+  const def = meterDef('daybin'), out = { rows: [], steam: null, skipped: { turnover: 0, noSpecies: 0, feedOff: 0 } }; if (!def) return out;
   const ser = series('daybin'), by = {}, steam = [], lag = lagDays();
   for (const r of ser) {
     const c = compare('daybin', r.day, ser);
     if (!c || c.diff == null || c.diff < 0 || c.flags.length || c.hours == null || c.hours < 18 || c.hours > 30) continue;
     const per = c.diff * 24 / c.hours;
+    if (feedOffBetween(stampMs(c.prev.date, c.prev.time), stampMs(r.date, r.time))) { out.skipped.feedOff++; continue; } // ran on ring gas part of the day
     if (steamerOn(c.prev.day).on || steamerOn(r.day).on) { steam.push(per); continue; }
     const sp = speciesOn(c.prev.day); if (!sp) { out.skipped.noSpecies++; continue; }
     if (sp.from > addDays(c.prev.day, -lag)) { out.skipped.turnover++; continue; } // silo still holds the previous species
@@ -67,7 +70,7 @@ export function speciesSheet(day) {
     <div class="btn-row"><button class="secondary" data-act="sp-add">＋ Add species</button>${set ? '<button class="secondary" data-act="sp-clear">Undo change on this day</button>' : ''}</div>
     <div class="card"><h2>Day bin use by species</h2>${[...st.rows, ...(st.steam ? [{ name: 'Steamer days (any species)', ...st.steam }] : [])].map(row).join('')
       || '<p class="muted small">Fills in as you log daily day bin readings with a species set.</p>'}
-      <p class="muted small">Counts a day once the species has run longer than the silo lag, so the silo has turned over to it. Steamer days and readings with a warning are kept out of the species averages.${st.skipped.turnover ? ` ${st.skipped.turnover} day${st.skipped.turnover > 1 ? 's' : ''} waiting on silo turnover.` : ''}</p>
+      <p class="muted small">Counts a day once the species has run longer than the silo lag, so the silo has turned over to it. Steamer days, days the wood feed was off, and readings with a warning are kept out of the species averages.${st.skipped.turnover ? ` ${st.skipped.turnover} day${st.skipped.turnover > 1 ? 's' : ''} waiting on silo turnover.` : ''}</p>
       <label for="spLag">Silo lag (days from sander to boiler)</label><input id="spLag" inputmode="numeric" value="${lagDays()}" data-change="sp-lag"></div>`);
   function row(s) { return `<div class="set-row line"><span><b>${esc(s.name)}</b> <small class="muted">${s.days} day${s.days > 1 ? 's' : ''}</small></span>
       <span>${fmtNum(Math.round(s.perDay))} cycles/day${def && def.per ? ` · ${fmtNum(Math.round(s.perDay * def.per))} ${esc(def.perUnit || '')}` : ''}</span></div>`; }
