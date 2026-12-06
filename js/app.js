@@ -13,6 +13,7 @@ import './chem.js';
 import './procs.js';
 import './exports.js';
 import './settings.js';
+import './reference.js';
 
 let hiddenAt = null, locking = false;
 
