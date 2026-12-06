@@ -352,3 +352,10 @@ a.row { text-decoration: none; }
 .silo-edit #siloPic { flex: none; }
 .badge.off { background: var(--sec, var(--line)); color: var(--muted); }
 .tbl.week td small { display: block; color: var(--muted); font-size: 12px; }
+
+/* scrubber */
+.scrub-row { display: flex; align-items: center; gap: 12px; width: 100%; text-align: left; background: none; color: var(--text); box-shadow: none; border-radius: 0; padding: 12px 0; border-bottom: 1px solid var(--line); font-weight: 400; }
+.scrub-row:last-of-type { border-bottom: 0; } .scrub-row .lbl { flex: 1; } .scrub-row small { display: block; color: var(--muted); margin-top: 2px; }
+.bar { display: block; height: 8px; border-radius: 4px; background: var(--line); margin-top: 8px; overflow: hidden; }
+.bar i { display: block; height: 100%; background: var(--ok); border-radius: 4px; } .bar i.amb { background: var(--amb); } .bar i.bad { background: var(--bad, #C0392B); }
+.bad-t { color: var(--bad, #C0392B); font-weight: 650; }
