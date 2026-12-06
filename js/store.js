@@ -44,7 +44,7 @@ export function freshState() {
       limits: { pAmber: 75, pMax: 80, tAmber: 1000, tMax: 1100 },
       theme: 'auto', lockMin: 5,
       chem: { tests: clone(DEFAULT_CHEM) },
-      species: ['Red oak', 'Soft maple', 'Hard maple', 'Walnut'], // what the sander runs; editable from Today
+      species: ['Red oak', 'White oak', 'Hard maple', 'Soft maple', 'Walnut', 'Cherry', 'White ash', 'Hickory', 'Bigleaf maple', 'Alder', 'Basswood'], // from the BTU printout; editable
     },
     days: {},        // 'YYYY-MM-DD' -> { items: { id: { done, time, note, value, readDate } } }
     boilerLog: [],   // { id, b, date, time, press, temp, feed, status, note }
@@ -83,6 +83,25 @@ function normalize(s) {
   s.settings.meterOrder = [...new Set([...(s.settings.meterOrder || []).filter(id => meterIds.includes(id)), ...meterIds])];
   if (!s.settings.chem || !Array.isArray(s.settings.chem.tests) || !s.settings.chem.tests.length) s.settings.chem = { tests: clone(DEFAULT_CHEM) };
   ['boilerLog', 'blowoff', 'fan', 'runs', 'chem', 'chemAdj', 'silo', 'woodFeed', 'scrubClean'].forEach(k => { if (!Array.isArray(s[k])) s[k] = []; });
+  // 4.14: readings from the paper sheets (week of 11/30/26 boiler logs, December chem sheets), added once.
+  // Only fills gaps: a day/meter or a chem test date that already has data is left alone.
+  if (!s.settings.sheetSeed1) {
+    s.settings.sheetSeed1 = 1;
+    const M = { // meter id -> [[log day, value, time]]
+      b1hrs: [['2026-11-30', 18418.5, ''], ['2026-12-01', 18420.9, ''], ['2026-12-02', 18444.8, '06:20'], ['2026-12-03', 18469.0, '06:21'], ['2026-12-04', 18490.3, '06:20'], ['2026-12-05', 18526.1, '18:15'], ['2026-12-06', 18546.6, '']],
+      b2hrs: [['2026-12-01', 86698.28, ''], ['2026-12-02', 86702.99, '06:40'], ['2026-12-03', 86708.30, '06:21'], ['2026-12-04', 86720.38, '07:00'], ['2026-12-05', 86735.76, '18:30'], ['2026-12-06', 86736.46, '']],
+      water: [['2026-12-02', 9462340, ''], ['2026-12-03', 9470610, ''], ['2026-12-04', 9480050, ''], ['2026-12-05', 9494220, ''], ['2026-12-06', 9499030, '']],
+    };
+    Object.entries(M).forEach(([id, rows]) => { if (!s.settings.checklist.some(i => i.id === id)) return;
+      rows.forEach(([day, value, time]) => { const d = s.days[day] = s.days[day] || { items: {} }; d.items = d.items || {};
+        if (d.items[id] && d.items[id].value != null) return;
+        d.items[id] = Object.assign({}, d.items[id], { value, done: true, note: 'From paper log' }, time ? { time } : {}); }); });
+    const C = [ // date, B1 sulfite, B1 conductivity, B2 sulfite, B2 conductivity, condensate pH
+      ['2026-12-02', 25, 4400, 20, 3500, 8.3], ['2026-12-03', 20, 5000, 20, 3500, 8.0], ['2026-12-04', 38, 5500, 20, 3900, 7.3],
+      ['2026-12-05', 40, 3900, 30, 3800, 8.0], ['2026-12-06', 35, 4000, 22, 3400, 10.0]];
+    C.forEach(([date, a, b, c, d, ph]) => { if (s.chem.some(r => r.date === date)) return;
+      s.chem.push({ id: 'sheet-' + date, date, time: '', v: { b1so3: a, b1cond: b, b2so3: c, b2cond: d, cph: ph }, note: 'From December chem sheet' }); });
+  }
   // 4.14: feed pump baseline as of 12/06/2026, added once (deleting these entries later won't bring them back).
   if (!s.settings.pumpBaseline) {
     s.settings.pumpBaseline = 1;

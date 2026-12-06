@@ -12,7 +12,17 @@ import { series, compare, meterDef } from './meters.js';
 import { feedOffBetween } from './woodfeed.js';
 import { stampMs } from './util.js';
 
-export const DEFAULT_SPECIES = ['Red oak', 'Soft maple', 'Hard maple', 'Walnut'];
+// From the 'Choosing Firewood - BTU content by Species' printout: specific gravity at 12% MC and MBTU per cord.
+// A cubic foot of dry dust weighs in proportion to specific gravity, so SG is the best guide to heat per ft³.
+export const SPECIES_INFO = {
+  'Hickory': { sg: 0.72, mbtu: 27.7, sheet: 'Hickory, Shagbark' }, 'White oak': { sg: 0.68, mbtu: 25.7, sheet: 'Oak, White' },
+  'Hard maple': { sg: 0.60, mbtu: 24, sheet: 'Maple, Sugar' }, 'Red oak': { sg: 0.63, mbtu: 24, sheet: 'Oak, Red' },
+  'White ash': { sg: 0.58, mbtu: 23.6, sheet: 'Ash, White' }, 'Bigleaf maple': { sg: 0.48, mbtu: 22.7, sheet: 'Maple, Bigleaf' },
+  'Walnut': { sg: 0.55, mbtu: 20.2, sheet: 'Walnut, Black' }, 'Cherry': { sg: 0.50, mbtu: 20, sheet: 'Cherry' },
+  'Soft maple': { sg: 0.51, mbtu: 18.7, sheet: 'Maple, Red' }, 'Alder': { sg: 0.43, mbtu: 17.2, sheet: 'Alder' },
+  'Basswood': { sg: 0.37, mbtu: 13.8, sheet: 'Basswood' },
+};
+export const DEFAULT_SPECIES = ['Red oak', 'White oak', 'Hard maple', 'Soft maple', 'Walnut', 'Cherry', 'White ash', 'Hickory', 'Bigleaf maple', 'Alder', 'Basswood'];
 const list = () => S().settings.species || DEFAULT_SPECIES;
 
 /** The species running on `day`: that day's pick, or the latest earlier pick. { name, from } or null. */
@@ -71,8 +81,11 @@ export function speciesSheet(day) {
     <div class="card"><h2>Day bin use by species</h2>${[...st.rows, ...(st.steam ? [{ name: 'Steamer days (any species)', ...st.steam }] : [])].map(row).join('')
       || '<p class="muted small">Fills in as you log daily day bin readings with a species set.</p>'}
       <p class="muted small">Counts a day once the species has run longer than the silo lag, so the silo has turned over to it. Steamer days, days the wood feed was off, and readings with a warning are kept out of the species averages.${st.skipped.turnover ? ` ${st.skipped.turnover} day${st.skipped.turnover > 1 ? 's' : ''} waiting on silo turnover.` : ''}</p>
-      <label for="spLag">Silo lag (days from sander to boiler)</label><input id="spLag" inputmode="numeric" value="${lagDays()}" data-change="sp-lag"></div>`);
-  function row(s) { return `<div class="set-row line"><span><b>${esc(s.name)}</b> <small class="muted">${s.days} day${s.days > 1 ? 's' : ''}</small></span>
+      <label for="spLag">Silo lag (days from sander to boiler)</label><input id="spLag" inputmode="numeric" value="${lagDays()}" data-change="sp-lag"></div>
+    <details class="card details"><summary>Heat per ft³ by species (your BTU printout)</summary>
+      <p class="muted small">Dry dust weighs in proportion to specific gravity, so a ft³ of red oak (SG 0.63) carries about ${Math.round((0.63 / 0.51 - 1) * 100)}% more fuel than soft maple (0.51). Relative to red oak:</p>
+      ${Object.entries(SPECIES_INFO).sort((a, b) => b[1].sg - a[1].sg).map(([n, I]) => `<div class="set-row line"><span>${esc(n)} <small class="muted">${esc(I.sheet)}</small></span><span>SG ${I.sg} · <b>${Math.round(I.sg / 0.63 * 100)}%</b></span></div>`).join('')}</details>`);
+  function row(s) { const I = SPECIES_INFO[s.name]; return `<div class="set-row line"><span><b>${esc(s.name)}</b> <small class="muted">${s.days} day${s.days > 1 ? 's' : ''}${I ? ` · SG ${I.sg}` : ''}</small></span>
       <span>${fmtNum(Math.round(s.perDay))} cycles/day${def && def.per ? ` · ${fmtNum(Math.round(s.perDay * def.per))} ${esc(def.perUnit || '')}` : ''}</span></div>`; }
 }
 
