@@ -345,3 +345,8 @@ h3.grp { margin: 16px 0 0; color: var(--navy); }
 .gterm { padding: 10px 0; border-bottom: 1px solid var(--line, rgba(127,127,127,.2)); } .gterm:last-child { border-bottom: 0; }
 .gterm b { font-weight: 600; } .gterm p { margin: 4px 0 0; color: var(--muted); font-size: 15px; line-height: 1.4; }
 a.row { text-decoration: none; }
+
+/* silo */
+.silo { color: var(--text); flex: none; }
+.silo-edit { display: flex; gap: 16px; align-items: flex-start; } .silo-edit > div:last-child { flex: 1; min-width: 0; }
+.silo-edit #siloPic { flex: none; }
