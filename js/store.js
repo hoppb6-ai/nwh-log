@@ -3,7 +3,7 @@ import { clone, uid, ymd, validHM, toast } from './util.js';
 
 export const APP = 'nwh-log';
 export const SCHEMA = 2;
-export const VERSION = '4.6.0';
+export const VERSION = '4.7.0';
 
 const KEY = 'nwh4.data';
 const META = 'nwh4.meta';
@@ -44,6 +44,7 @@ export function freshState() {
       limits: { pAmber: 75, pMax: 80, tAmber: 1000, tMax: 1100 },
       theme: 'auto', lockMin: 5,
       chem: { tests: clone(DEFAULT_CHEM) },
+      species: ['Red oak', 'Soft maple', 'Hard maple', 'Walnut'], // what the sander runs; editable from Today
     },
     days: {},        // 'YYYY-MM-DD' -> { items: { id: { done, time, note, value, readDate } } }
     boilerLog: [],   // { id, b, date, time, press, temp, feed, status, note }

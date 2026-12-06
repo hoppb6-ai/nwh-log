@@ -6,6 +6,7 @@ import { $, esc, ymd, addDays, parseYmd, mdy, md, longDate, nowHM, normTime, fmt
 import { activeRunCard } from './procs.js';
 import { timeField, readTime } from './fields.js';
 import { chemTodayHtml } from './chem.js';
+import { speciesCard } from './species.js';
 import { shareCanvas, SHARE } from './exports.js';
 import { meterCards, defaultFrom } from './cards.js';
 
@@ -94,6 +95,7 @@ route('today', {
         ${flags.length ? `<small class="warn">${flags.length} reading${flags.length > 1 ? 's' : ''} to check</small>` : ''}</div></div>
       <section><div class="sec-head"><h2>Checklist</h2><span class="count">${cDone}/${plain.length}</span></div>
         <div class="card list">${plain.map(it => plainRow(day, it)).join('')}</div></section>
+      ${speciesCard(day)}
       <section><div class="sec-head"><h2>Meter readings</h2><span class="count">${mDone}/${ms.length}</span>
         ${mDone < ms.length ? '<button class="small" data-act="meter-seq">Enter readings</button>' : ''}</div>
         <div class="card list">${ms.map(m => meterRow(day, m)).join('')}</div></section>
