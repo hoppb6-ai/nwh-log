@@ -83,6 +83,17 @@ function normalize(s) {
   s.settings.meterOrder = [...new Set([...(s.settings.meterOrder || []).filter(id => meterIds.includes(id)), ...meterIds])];
   if (!s.settings.chem || !Array.isArray(s.settings.chem.tests) || !s.settings.chem.tests.length) s.settings.chem = { tests: clone(DEFAULT_CHEM) };
   ['boilerLog', 'blowoff', 'fan', 'runs', 'chem', 'chemAdj', 'silo', 'woodFeed', 'scrubClean'].forEach(k => { if (!Array.isArray(s[k])) s[k] = []; });
+  // 4.14: feed pump baseline as of 12/06/2026, added once (deleting these entries later won't bring them back).
+  if (!s.settings.pumpBaseline) {
+    s.settings.pumpBaseline = 1;
+    const hasPump = w => s.chemAdj.some(a => a.what === w && a.stroke != null);
+    const add = (id, what, time, stroke, speed, note) => s.chemAdj.push({ id, date: '2026-12-06', time, what, b: '', stroke, speed, change: '', note });
+    if (!hasPump('scav')) add('base-scav', 'scav', '16:54', 50, 45, 'Baseline (BWT-239), not adjusted recently');
+    if (!hasPump('volamene')) {
+      add('base-vola', 'volamene', '16:54', 25, 30, 'Baseline before the 12/06 change');
+      add('base-vola-2', 'volamene', '16:55', 20, 25, 'Turned down 5 on stroke and speed (condensate pH high)');
+    }
+  }
   return s;
 }
 
