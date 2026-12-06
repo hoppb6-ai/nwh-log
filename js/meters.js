@@ -7,6 +7,9 @@ export const meters = () => { const all = items().filter(i => i.meter); return S
 export const plainItems = () => items().filter(i => !i.meter);
 export const meterDef = id => items().find(i => i.id === id);
 
+/** Volume for a count-type meter with a factor (day bin: 1 cycle = 0.5 ft³), e.g. '20 ft³'; '' when the meter has none. */
+export const vol = (def, n) => def && def.per && n != null ? `${fmtNum(round2(n * def.per), Number.isInteger(round2(n * def.per)) ? 0 : 1)} ${def.perUnit || ''}`.trim() : '';
+
 /** All readings for a meter, ordered by log day. */
 export function series(id) {
   const out = [];
@@ -58,7 +61,7 @@ export function compare(id, day, ser = series(id)) {
   }
 
   const over = hours != null ? ` over ${fmtNum(hours, 1)} hrs` : dayGap > 1 ? ` since ${md(prev.date)}` : '';
-  const text = def.hours ? `Ran ${fmtNum(diff, 2)} hrs${over}` : `Used ${fmtNum(diff)}${over}`;
+  const text = def.hours ? `Ran ${fmtNum(diff, 2)} hrs${over}` : def.per ? `Used ${fmtNum(diff)} ${def.count || 'counts'} = ${vol(def, diff)}${over}` : `Used ${fmtNum(diff)}${over}`;
   return { cur, prev, diff, hours, text, flags: cur.reviewed ? [] : flags, reviewed: cur.reviewed && flags.length > 0 };
 }
 

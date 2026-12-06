@@ -2,7 +2,7 @@
 import { S } from './store.js';
 import { route, act, go, cur } from './ui.js';
 import { esc, ymd, parseYmd, pad2, mdy, md, fmtNum, decOf, WEEKDAYS } from './util.js';
-import { meters, series, compare, allFlags, dayFlags } from './meters.js';
+import { meters, series, compare, allFlags, dayFlags, vol } from './meters.js';
 import { progress } from './today.js';
 import { meterSheet } from './today.js';
 
@@ -31,7 +31,7 @@ function meterHistory(id) {
     <div class="card"><h2>${esc(m.label)}</h2>${ser.length ? `<table class="tbl"><thead><tr><th>Read</th><th class="r">Reading</th><th class="r">${m.hours ? 'Ran' : 'Used'}</th></tr></thead><tbody>
       ${ser.slice().reverse().map(r => { const c = compare(m.id, r.day, ser);
         return `<tr class="${c && c.flags.length ? 'flag' : ''}" data-act="hist-open" data-day="${r.day}" data-id="${m.id}"><td>${md(r.date)} ${esc(r.time)}${r.date !== r.day ? `<small>log ${md(r.day)}</small>` : ''}</td>
-          <td class="r">${fmtNum(r.value, Math.max(m.dec || 0, decOf(r.value)))}</td><td class="r">${c && c.diff != null ? fmtNum(c.diff, m.hours ? 2 : 0) : '—'}${c && c.flags.length ? ' <b class="warn">!</b>' : ''}</td></tr>`; }).join('')}</tbody></table>`
+          <td class="r">${fmtNum(r.value, Math.max(m.dec || 0, decOf(r.value)))}</td><td class="r">${c && c.diff != null ? fmtNum(c.diff, m.hours ? 2 : 0) + (m.per ? `<small>${esc(vol(m, c.diff))}</small>` : '') : '—'}${c && c.flags.length ? ' <b class="warn">!</b>' : ''}</td></tr>`; }).join('')}</tbody></table>`
       : '<p class="muted">No readings yet.</p>'}</div>`;
 }
 
