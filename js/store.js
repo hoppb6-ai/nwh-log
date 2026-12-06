@@ -3,7 +3,7 @@ import { clone, uid, ymd, validHM, toast } from './util.js';
 
 export const APP = 'nwh-log';
 export const SCHEMA = 2;
-export const VERSION = '4.4.0';
+export const VERSION = '4.5.0';
 
 const KEY = 'nwh4.data';
 const META = 'nwh4.meta';
@@ -13,7 +13,7 @@ export const DEFAULT_CHECKLIST = [
   { id: 'samples', label: 'Collect water samples' },
   { id: 'gas', label: 'Gas meter reading', meter: true },
   { id: 'b2gas', label: 'Boiler 2 Gas Meter', meter: true },
-  { id: 'daybin', label: 'Day bin cycle meter', meter: true },
+  { id: 'daybin', label: 'Day bin cycle meter', meter: true, count: 'cycles', per: 0.5, perUnit: 'ft³' },
   { id: 'b2hrs', label: 'Boiler 2 hour meter', meter: true, hours: true, dec: 2 },
   { id: 'b1hrs', label: 'Boiler 1 hour meter', meter: true, hours: true, dec: 1 },
   { id: 'scrubhrs', label: 'Scrubber hour meter', meter: true, hours: true, dec: 1 },
@@ -72,6 +72,9 @@ function normalize(s) {
   s.settings = Object.assign(freshState().settings, s.settings);
   s.settings.units = Object.assign(freshState().settings.units, s.settings.units);
   s.settings.limits = Object.assign(freshState().settings.limits, s.settings.limits);
+  // 4.5: day bin cycle meter converts counts to volume (1 cycle = 0.5 ft³)
+  const bin = s.settings.checklist.find(i => i.id === 'daybin');
+  if (bin && bin.per == null) Object.assign(bin, { count: 'cycles', per: 0.5, perUnit: 'ft³' });
   const meterIds = s.settings.checklist.filter(i => i.meter).map(i => i.id);
   s.settings.meterOrder = [...new Set([...(s.settings.meterOrder || []).filter(id => meterIds.includes(id)), ...meterIds])];
   if (!s.settings.chem || !Array.isArray(s.settings.chem.tests) || !s.settings.chem.tests.length) s.settings.chem = { tests: clone(DEFAULT_CHEM) };

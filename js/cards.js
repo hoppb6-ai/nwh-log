@@ -1,6 +1,6 @@
 // "Card" PNG exports: one card per day in a 3-column grid, like the original NWH Meter Readings image.
 import { S } from './store.js';
-import { items, series, compare } from './meters.js';
+import { items, series, compare, vol } from './meters.js';
 import { fmtNum, decOf, addDays } from './util.js';
 import { tests, records, adjustments, chemLevel, fmtV, target, unitOf, label, adjText } from './chem.js';
 
@@ -97,7 +97,7 @@ export function meterCards(from, to) {
       const flag = c.flags.length > 0, dd = m.hours ? (dec || 1) : 0;
       const right = flag ? `! ${c.diff > 0 ? '+' : ''}${fmtNum(c.diff, dd)}` : c.diff === 0 ? '○ 0' : `▲ +${fmtNum(c.diff, dd)}`;
       return { value, right, rightColor: flag ? C.red : c.diff === 0 ? C.purple : C.green,
-        sub: m.hours ? (c.hours != null ? `in ${hm(c.hours)}` : 'in —') : null, subColor: flag ? C.red : C.muted };
+        sub: m.hours ? (c.hours != null ? `in ${hm(c.hours)}` : 'in —') : m.per ? vol(m, c.diff) : null, subColor: flag ? C.red : C.muted };
     }) };
   }).filter(Boolean);
   return { file: `NWH-Meters-${from}-to-${to}`, canvas: page({ title: 'NWH Meter Readings',

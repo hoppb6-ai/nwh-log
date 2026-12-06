@@ -1,7 +1,7 @@
 // Reports: daily report and range spreadsheets, shown on screen and exported as PNG, PDF or CSV.
 import { S } from './store.js';
 import { route, act, go, cur, pageHead } from './ui.js';
-import { esc, ymd, addDays, mdy, md, longDate, fmtNum, decOf, parseYmd, shareFiles, toast } from './util.js';
+import { esc, ymd, addDays, mdy, md, longDate, fmtNum, decOf, parseYmd, shareFiles, toast, round2 } from './util.js';
 import { meters, items, series, compare, dayFlags } from './meters.js';
 import { progress } from './today.js';
 import { meterCards, chemCards } from './cards.js';
@@ -60,13 +60,15 @@ export function rangeDoc(kind, from, to) {
       if (!ms.some(m => d[m.id] && d[m.id].value != null)) return;
       const ri = rows.length;
       rows.push([md(day), ...ms.flatMap((m, k) => { const r = d[m.id], c = compare(m.id, day);
-        if (c && c.flags.length) { flags.add(`${ri}:${1 + 2 * k}`); flags.add(`${ri}:${2 + 2 * k}`); nFlag++; }
-        return [r && r.value != null ? fmtNum(r.value, Math.max(m.dec || 0, decOf(r.value))) : '', c && c.diff != null ? fmtNum(c.diff, m.hours ? 2 : 0) + (c.flags.length ? ' !' : '') : '']; })]);
+        const col = 1 + ms.slice(0, k).reduce((n, x) => n + (x.per ? 3 : 2), 0);
+        if (c && c.flags.length) { for (let j = 0; j < (m.per ? 3 : 2); j++) flags.add(`${ri}:${col + j}`); nFlag++; }
+        const cells = [r && r.value != null ? fmtNum(r.value, Math.max(m.dec || 0, decOf(r.value))) : '', c && c.diff != null ? fmtNum(c.diff, m.hours ? 2 : 0) + (c.flags.length ? ' !' : '') : ''];
+        return m.per ? [...cells, c && c.diff != null ? fmtNum(round2(c.diff * m.per), Number.isInteger(round2(c.diff * m.per)) ? 0 : 1) : ''] : cells; })]);
     });
-    const tot = ['Total', ...ms.flatMap(m => { const s = series(m.id).filter(r => r.day >= from && r.day <= to); const t = s.length > 1 ? s[s.length - 1].value - s[0].value : null; return ['', t != null ? fmtNum(t, m.hours ? 2 : 0) : '']; })];
+    const tot = ['Total', ...ms.flatMap(m => { const s = series(m.id).filter(r => r.day >= from && r.day <= to); const t = s.length > 1 ? s[s.length - 1].value - s[0].value : null; const cells = ['', t != null ? fmtNum(t, m.hours ? 2 : 0) : '']; return m.per ? [...cells, t != null ? fmtNum(round2(t * m.per), Number.isInteger(round2(t * m.per)) ? 0 : 1) : ''] : cells; })];
     const short = l => l.replace(/ meter( reading)?$/i, '').replace(/ Gas Meter$/, ' gas').replace(/ hour$/i, ' hrs');
     return { title: 'Meter readings', subtitle: range, file: `NWH-Meters-${from}-to-${to}`, cards: () => meterCards(from, to),
-      sections: [{ heading: '', cols: [{ label: 'Date', w: 1 }, ...ms.flatMap(m => [{ label: short(m.label), w: 1.6, align: 'r' }, { label: m.hours ? 'Ran' : 'Used', w: 1.1, align: 'r' }])], rows: rows.length ? [...rows, tot] : [], flagCells: flags, totalRow: true }],
+      sections: [{ heading: '', cols: [{ label: 'Date', w: 1 }, ...ms.flatMap(m => [{ label: short(m.label), w: 1.6, align: 'r' }, { label: m.hours ? 'Ran' : 'Used', w: 1.1, align: 'r' }, ...(m.per ? [{ label: m.perUnit || 'Vol', w: 1.1, align: 'r' }] : [])])], rows: rows.length ? [...rows, tot] : [], flagCells: flags, totalRow: true }],
       summary: [`${rows.length} days with readings`, nFlag ? `${nFlag} reading${nFlag > 1 ? 's' : ''} to check (highlighted)` : 'No readings to check'] };
   }
   // checklist
