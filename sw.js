@@ -2,7 +2,7 @@
 const CACHE = 'nwh4-v7';
 const FILES = ['./', 'index.html', 'manifest.json', 'icon-192.png', 'icon-512.png', 'css/app.css',
   'js/app.js', 'js/ui.js', 'js/util.js', 'js/store.js', 'js/pin.js', 'js/theme.js', 'js/fields.js', 'js/meters.js',
-  'js/today.js', 'js/history.js', 'js/boiler.js', 'js/procs.js', 'js/exports.js', 'js/settings.js', 'js/chem.js', 'js/cards.js'];
+  'js/today.js', 'js/history.js', 'js/boiler.js', 'js/procs.js', 'js/exports.js', 'js/settings.js', 'js/chem.js', 'js/cards.js', 'js/reference.js'];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES.map(f => new Request(f, { cache: 'reload' })))).then(() => self.skipWaiting()));

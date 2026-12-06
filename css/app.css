@@ -340,3 +340,8 @@ h3.grp { margin: 16px 0 0; color: var(--navy); }
 .share-row button:first-child { flex: 2 1 auto; }
 .action-ico .ico { width: 24px; height: 24px; }
 .chem-share { margin: -4px 0 14px; }
+
+/* reference */
+.gterm { padding: 10px 0; border-bottom: 1px solid var(--line, rgba(127,127,127,.2)); } .gterm:last-child { border-bottom: 0; }
+.gterm b { font-weight: 600; } .gterm p { margin: 4px 0 0; color: var(--muted); font-size: 15px; line-height: 1.4; }
+a.row { text-decoration: none; }
