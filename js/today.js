@@ -7,6 +7,7 @@ import { activeRunCard } from './procs.js';
 import { timeField, readTime } from './fields.js';
 import { chemTodayHtml } from './chem.js';
 import { speciesCard } from './species.js';
+import { weekCard } from './week.js';
 import { shareCanvas, SHARE } from './exports.js';
 import { meterCards, defaultFrom } from './cards.js';
 
@@ -99,6 +100,7 @@ route('today', {
       <section><div class="sec-head"><h2>Meter readings</h2><span class="count">${mDone}/${ms.length}</span>
         ${mDone < ms.length ? '<button class="small" data-act="meter-seq">Enter readings</button>' : ''}</div>
         <div class="card list">${ms.map(m => meterRow(day, m)).join('')}</div></section>
+      ${weekCard(day)}
       ${chemTodayHtml(day)}
       <div class="btn-row share-row"><button data-act="today-png">${SHARE} Share meter PNG</button><button class="secondary" data-act="report-open">${ICON.doc} Report</button></div>
       <button class="link-btn center-btn" data-act="round-start">${ICON.play} Guided round</button>
