@@ -350,3 +350,4 @@ a.row { text-decoration: none; }
 .silo { color: var(--text); flex: none; }
 .silo-edit { display: flex; gap: 16px; align-items: flex-start; } .silo-edit > div:last-child { flex: 1; min-width: 0; }
 .silo-edit #siloPic { flex: none; }
+.badge.off { background: var(--sec, var(--line)); color: var(--muted); }
