@@ -53,10 +53,10 @@ export function freshState() {
     runs: [],        // finished procedure runs
     activeRun: null, // procedure in progress
     chem: [],        // water tests { id, date, time, v: { testId: number }, note }
-    chemAdj: [],
+    chemAdj: [],     // chemical adjustments { id, date, time, what, b, change, note, stroke, speed }
     scrubClean: [],  // scrubber cleanings { id, task: 'fan'|'elim', date, time, hrs (scrubber hour meter), note }
     woodFeed: [],    // wood feed on/off { id, date, time, on, reason, note }
-    silo: [],        // fuel silo soundings { id, date, time, down (ft of rope from the top hatch), note }     // chemical adjustments { id, date, time, what, b, change, note }
+    silo: [],        // fuel silo levels { id, date, time, rings (quarter steps), note }; older entries have down (rope ft)
     procs: {},       // edited procedures by id (built-ins are used otherwise)
     legacy: {},      // data from features the old app had that this one does not show; kept in backups
   };

@@ -376,3 +376,4 @@ a.row { text-decoration: none; }
 .steppers { padding: 4px 16px; } .stepper { display: flex; align-items: center; gap: 10px; padding: 8px 0; } .stepper + .stepper { border-top: 1px solid var(--line); }
 .stepper .lbl { flex: 1; font-weight: 600; } .stepper .lbl small { display: block; font-weight: 400; color: var(--muted); }
 .stepper button { min-width: 56px; } .step-val { min-width: 44px; text-align: center; font-size: 24px; } .step-val.changed { color: #E07B00; }
+.ring-step { justify-content: center; } .ring-picks button { min-width: 40px; }
