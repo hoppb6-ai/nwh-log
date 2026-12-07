@@ -6,7 +6,7 @@ import { $, esc, uid, ymd, md, nowHM, fmtNum, round2, stampMs, openSheet, closeS
 import { timeField, readTime } from './fields.js';
 import { series, meterDef } from './meters.js';
 
-export const DEFAULT_SILO = { height: 56, section: 8, deadSections: 1, diameter: null };
+export const DEFAULT_SILO = { height: 56, section: 8, deadSections: 1, diameter: 22 }; // 22 ft inside diameter, measured 12/07/26
 const cfg = () => Object.assign({}, DEFAULT_SILO, S().settings.silo);
 const sorted = () => [...(S().silo || [])].sort((a, b) => (a.date + (a.time || '')).localeCompare(b.date + (b.time || '')));
 export const lastSounding = () => sorted().pop() || null;

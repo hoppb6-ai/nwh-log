@@ -3,7 +3,7 @@ import { clone, uid, ymd, validHM, toast } from './util.js';
 
 export const APP = 'nwh-log';
 export const SCHEMA = 2;
-export const VERSION = '4.14.0';
+export const VERSION = '4.15.0';
 
 const KEY = 'nwh4.data';
 const META = 'nwh4.meta';
@@ -102,6 +102,8 @@ function normalize(s) {
     C.forEach(([date, a, b, c, d, ph]) => { if (s.chem.some(r => r.date === date)) return;
       s.chem.push({ id: 'sheet-' + date, date, time: '', v: { b1so3: a, b1cond: b, b2so3: c, b2cond: d, cph: ph }, note: 'From December chem sheet' }); });
   }
+  // 4.15: silo diameter measured at 22 ft; fill it in if it was never set
+  if (s.settings.silo && s.settings.silo.diameter == null) s.settings.silo.diameter = 22;
   // 4.14: feed pump baseline as of 12/06/2026, added once (deleting these entries later won't bring them back).
   if (!s.settings.pumpBaseline) {
     s.settings.pumpBaseline = 1;
