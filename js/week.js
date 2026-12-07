@@ -37,7 +37,7 @@ export function weekCard(day) {
       <td class="r">${end ? `${n(m, end.value)}<small>${md(end.day)}</small>` : '—'}</td>
       <td class="r">${used != null ? `<b>${fmtNum(used, m.hours ? 1 : 0)}</b>${m.hours ? '<small>hrs</small>' : m.per ? `<small>${esc(vol(m, used))}</small>` : ''}` : '—'}</td></tr>`).join('')}
     </tbody></table><p class="muted small">Monday to Monday, like the paper weekly log. Until next Monday's reading is in, End is the latest reading so far.</p></div>
-    ${paperCard(rows, n)}</section>`;
+    ${paperCard(rows, n, to)}</section>`;
 }
 
 /** The bottom lines of the two paper weekly logs, filled in from the same numbers. */
@@ -45,10 +45,13 @@ const SHEETS = [
   { name: 'Boiler #1 Log', lines: [['Gas Usage', 'gas'], ['Dust Usage', 'daybin'], ['Operation Hours', 'b1hrs'], ['Water Meter Reading', 'water', 'end']] },
   { name: 'Boiler #2 Log', lines: [['Gas Usage', 'b2gas'], ['Water Meter Reading', 'water', 'end']] },
 ];
-function paperCard(rows, n) {
+function paperCard(rows, n, to) {
   const by = Object.fromEntries(rows.map(r => [r.m.id, r]));
-  const v = (r, k) => r && r[k] ? n(r.m, r[k].value) : '—';
-  return `<div class="card paper"><h2>For the paper logs</h2>${SHEETS.map(sh => `<div class="paper-sheet"><b>${esc(sh.name)}</b>
+  // End numbers only show once the week is finished (next Monday's reading is in), so nothing half-done gets copied.
+  const done = r => r && r.end && r.end.day === to;
+  const v = (r, k) => k === 'end' ? (done(r) ? n(r.m, r.end.value) : '—') : r && r[k] ? n(r.m, r[k].value) : '—';
+  const ids = new Set(SHEETS.flatMap(sh => sh.lines.map(l => l[1]))), open = rows.some(r => ids.has(r.m.id) && r.start && !done(r));
+  return `<div class="card paper"><h2>For the paper logs</h2>${open ? `<p class="muted small">End numbers fill in when Monday ${md(to)}'s readings are in.</p>` : ''}${SHEETS.map(sh => `<div class="paper-sheet"><b>${esc(sh.name)}</b>
     ${sh.lines.filter(([, id]) => by[id]).map(([label, id, only]) => { const r = by[id];
       return only === 'end' ? `<div class="set-row line"><span>${esc(label)}</span><span><b>${v(r, 'end')}</b></span></div>`
         : `<div class="set-row line"><span>${esc(label)}</span><span class="pv"><span>Start <b>${v(r, 'start')}</b></span><span>End <b>${v(r, 'end')}</b></span></span></div>`; }).join('')}</div>`).join('')}</div>`;
