@@ -36,5 +36,20 @@ export function weekCard(day) {
       <td class="r">${start ? `${n(m, start.value)}<small>${md(start.day)}</small>` : '—'}</td>
       <td class="r">${end ? `${n(m, end.value)}<small>${md(end.day)}</small>` : '—'}</td>
       <td class="r">${used != null ? `<b>${fmtNum(used, m.hours ? 1 : 0)}</b>${m.hours ? '<small>hrs</small>' : m.per ? `<small>${esc(vol(m, used))}</small>` : ''}` : '—'}</td></tr>`).join('')}
-    </tbody></table><p class="muted small">Monday to Monday, like the paper weekly log. Until next Monday's reading is in, End is the latest reading so far.</p></div></section>`;
+    </tbody></table><p class="muted small">Monday to Monday, like the paper weekly log. Until next Monday's reading is in, End is the latest reading so far.</p></div>
+    ${paperCard(rows, n)}</section>`;
+}
+
+/** The bottom lines of the two paper weekly logs, filled in from the same numbers. */
+const SHEETS = [
+  { name: 'Boiler #1 Log', lines: [['Gas Usage', 'gas'], ['Dust Usage', 'daybin'], ['Operation Hours', 'b1hrs'], ['Water Meter Reading', 'water', 'end']] },
+  { name: 'Boiler #2 Log', lines: [['Gas Usage', 'b2gas'], ['Water Meter Reading', 'water', 'end']] },
+];
+function paperCard(rows, n) {
+  const by = Object.fromEntries(rows.map(r => [r.m.id, r]));
+  const v = (r, k) => r && r[k] ? n(r.m, r[k].value) : '—';
+  return `<div class="card paper"><h2>For the paper logs</h2>${SHEETS.map(sh => `<div class="paper-sheet"><b>${esc(sh.name)}</b>
+    ${sh.lines.filter(([, id]) => by[id]).map(([label, id, only]) => { const r = by[id];
+      return only === 'end' ? `<div class="set-row line"><span>${esc(label)}</span><span><b>${v(r, 'end')}</b></span></div>`
+        : `<div class="set-row line"><span>${esc(label)}</span><span>Start <b>${v(r, 'start')}</b> · End <b>${v(r, 'end')}</b></span></div>`; }).join('')}</div>`).join('')}</div>`;
 }

@@ -377,3 +377,4 @@ a.row { text-decoration: none; }
 .stepper .lbl { flex: 1; font-weight: 600; } .stepper .lbl small { display: block; font-weight: 400; color: var(--muted); }
 .stepper button { min-width: 56px; } .step-val { min-width: 44px; text-align: center; font-size: 24px; } .step-val.changed { color: #E07B00; }
 .ring-step { justify-content: center; } .ring-picks button { min-width: 40px; }
+.paper-sheet + .paper-sheet { margin-top: 10px; } .paper-sheet > b { display: block; margin-bottom: 2px; }
