@@ -51,5 +51,5 @@ function paperCard(rows, n) {
   return `<div class="card paper"><h2>For the paper logs</h2>${SHEETS.map(sh => `<div class="paper-sheet"><b>${esc(sh.name)}</b>
     ${sh.lines.filter(([, id]) => by[id]).map(([label, id, only]) => { const r = by[id];
       return only === 'end' ? `<div class="set-row line"><span>${esc(label)}</span><span><b>${v(r, 'end')}</b></span></div>`
-        : `<div class="set-row line"><span>${esc(label)}</span><span>Start <b>${v(r, 'start')}</b> · End <b>${v(r, 'end')}</b></span></div>`; }).join('')}</div>`).join('')}</div>`;
+        : `<div class="set-row line"><span>${esc(label)}</span><span class="pv"><span>Start <b>${v(r, 'start')}</b></span><span>End <b>${v(r, 'end')}</b></span></span></div>`; }).join('')}</div>`).join('')}</div>`;
 }
