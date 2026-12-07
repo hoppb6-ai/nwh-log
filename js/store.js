@@ -102,6 +102,10 @@ function normalize(s) {
     C.forEach(([date, a, b, c, d, ph]) => { if (s.chem.some(r => r.date === date)) return;
       s.chem.push({ id: 'sheet-' + date, date, time: '', v: { b1so3: a, b1cond: b, b2so3: c, b2cond: d, cph: ph }, note: 'From December chem sheet' }); });
   }
+  // 4.16.1: 11/30/26 Boiler 1 hours typo — paper log says 18,418.5 (only fixes that exact value, once)
+  if (!s.settings.fixB1hrs1130) { s.settings.fixB1hrs1130 = 1;
+    const r = s.days['2026-11-30'] && s.days['2026-11-30'].items && s.days['2026-11-30'].items.b1hrs;
+    if (r && r.value === 18419.5) r.value = 18418.5; }
   // 4.15: silo diameter measured at 22 ft; fill it in if it was never set
   if (s.settings.silo && s.settings.silo.diameter == null) s.settings.silo.diameter = 22;
   // 4.14: feed pump baseline as of 12/06/2026, added once (deleting these entries later won't bring them back).
