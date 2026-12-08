@@ -1,5 +1,5 @@
 // Chem map: the water treatment loop drawn like the Plant map.
-// Makeup water → softener → feedwater tank (both chemical pumps inject here) → both boilers (sulfite and
+// Makeup water → softener → feedwater tank (O₂ scavenger pump injects here; Vola-mene goes into the steam line) → both boilers (sulfite and
 // conductivity gauges with the target band, blowdown) → steam to the kilns (returns as condensate) and the
 // walnut steamer (lost, never returns) → condensate pH back to the feedwater tank.
 import { S } from './store.js';
@@ -54,26 +54,27 @@ export function chemMapHtml() {
   const today = ymd(), steam = steamerOn(today).on;
   const B = ['b1', 'b2'].map(g => ({ g, so3: reading(testFor(g, 'sulfite')), cond: reading(testFor(g, 'cond')) }));
   const ph = reading(testFor('cond', 'ph'));
-  const pumps = Object.entries(PUMPS).map(([w, P]) => ({ w, P, now: pumpNow(w) }));
+  const pumps = Object.entries(PUMPS).map(([w, P]) => ({ w, P, now: pumpNow(w) })), scav = pumps.find(p => p.w === 'scav'), vola = pumps.find(p => p.w === 'volamene');
   const water = series('water'), wa = water[water.length - 2], wb = water[water.length - 1];
   const bname = g => (S().settings.boilers.find(b => b.id === g) || {}).name || g;
 
   // Cards (computed first so the drawing can sit around them)
   const waterC = card(4, 96, 104, 'Makeup water', '', [{ big: wa && wb ? `${fmtNum(wb.value - wa.value)} gal` : '—' }, { small: wa && wb ? `${md(wa.day)}→${md(wb.day)}` : 'needs 2 reads' }]);
-  const pumpC = pumps.map((p, i) => card(146 + i * 104, 160, 98, p.w === 'scav' ? 'O₂ scavenger' : 'Vola-mene', '',
-    [{ small: p.w === 'scav' ? 'BWT-239 pump' : 'pump' }, { big: p.now ? `${p.now.stroke} / ${p.now.speed}` : '—' }, { small: p.now ? `stroke / speed` : 'tap to log setting' }]));
+  // O₂ scavenger (BWT-239) feeds the feedwater tank; Vola-mene feeds the steam delivery line.
+  const scavC = card(146, 160, 98, 'O₂ scavenger', '', [{ small: 'BWT-239 pump' }, { big: scav.now ? `${scav.now.stroke} / ${scav.now.speed}` : '—' }, { small: scav.now ? 'stroke / speed' : 'tap to log setting' }]);
+  const volaC = card(226, 448, 128, 'Vola-mene pump', '', [{ big: vola.now ? `${vola.now.stroke} / ${vola.now.speed}` : '—' }, { small: vola.now ? 'stroke / speed' : 'tap to log setting' }]);
   const boilC = B.map((b, i) => card(i ? 184 : 4, 336, 172, bname(b.g), worst([b.so3 && b.so3.lv, b.cond && b.cond.lv].filter(Boolean)),
     [{ gauge: b.so3, label: 'Sulfite' }, { gauge: b.cond, label: 'Conductivity' }, { small: (b.so3 && b.so3.r) ? `tested ${md(b.so3.r.date)}` : 'no test yet' }]));
   const condLv = ph ? (steam && ph.lv === 'ok' ? 'amb' : ph.lv) : '';
-  const condY = steam ? 570 : 526, condC = card(150, condY, 206, 'Condensate return', condLv, [{ gauge: ph, label: 'pH' }, ...(ph && ph.r ? [{ small: `tested ${md(ph.r.date)}` }] : []), ...(steam ? [{ small: 'Steamer on — watch chemistry', bold: true }] : [])]);
+  const condY = steam ? 610 : 566, condC = card(150, condY, 206, 'Condensate return', condLv, [{ gauge: ph, label: 'pH' }, ...(ph && ph.r ? [{ small: `tested ${md(ph.r.date)}` }] : []), ...(steam ? [{ small: 'Steamer on — watch chemistry', bold: true }] : [])]);
 
   const svg = `<svg class="pmap" viewBox="0 0 360 ${condY + condC.h + 8}" role="img" aria-label="Water treatment map">
     <!-- pipes -->
     <path d="M0 62 H16 M34 62 H70" class="pp-water"/><path d="M96 62 H164" class="pp-water"/>
-    <path d="M195 146 V120 M299 146 V120" class="pp-chem"/><path d="M191 124 L195 116 L199 124 M295 124 L299 116 L303 124" class="pp-chem"/>
+    <path d="M195 146 V120" class="pp-chem"/><path d="M191 124 L195 116 L199 124" class="pp-chem"/><path d="M192 481 H182" class="pp-chem"/><path d="M188 476 L180 481 L188 486" class="pp-chem"/>
     <path d="M164 75 H140 V250 H78 V270 M140 250 H258 V270" class="pp-feed"/>
-    <path d="M140 284 H178 M196 284 H178 V476" class="pp-steam"/><g transform="translate(0,-80)"><path d="M52 556 H266 M52 556 V574 M266 556 V578" class="pp-steam"/>
-    <path d="M52 596 V628 H20 V${condY + 100} H150" class="pp-cond"/></g><path d="M357 ${condY + 20} V92 H330" class="pp-cond"/><path d="M338 86 L330 92 L338 98" class="pp-cond"/><g transform="translate(0,-80)">
+    <path d="M140 284 H178 M196 284 H178 V516" class="pp-steam"/><g transform="translate(0,-40)"><path d="M52 556 H266 M52 556 V574 M266 556 V578" class="pp-steam"/>
+    <path d="M52 596 V628 H20 V${condY + 60} H150" class="pp-cond"/></g><path d="M357 ${condY + 20} V92 H330" class="pp-cond"/><path d="M338 86 L330 92 L338 98" class="pp-cond"/><g transform="translate(0,-40)">
     ${steam ? '<path d="M266 600 v14 M258 620 l16 12 M274 620 l-16 12" class="pp-lost"/>' : ''}</g>
     <!-- makeup water meter + softener -->
     <circle cx="25" cy="62" r="9" class="pe"/><path d="M25 62 l4 -3" class="pe-thin"/>
@@ -83,13 +84,14 @@ export function chemMapHtml() {
     <!-- feedwater tank -->
     <rect x="164" y="36" width="166" height="78" rx="30" class="pe"/><text x="247" y="72" class="pmt-name" text-anchor="middle">Feedwater tank</text><text x="247" y="88" class="pmt-sub" text-anchor="middle">both boilers</text>
     <!-- chemical pumps -->
-    ${pumps.map((p, i) => tap('adj-new', { v: p.w }, [146 + i * 104, 140, 98, 104], `<rect x="${181 + i * 104}" y="146" width="28" height="14" rx="3" class="pe"/><circle cx="${195 + i * 104}" cy="153" r="4" class="pe-thin"/>` + pumpC[i].svg, PUMPS[p.w].name)).join('')}
+    ${tap('adj-new', { v: 'scav' }, [146, 140, 98, 104], `<rect x="181" y="146" width="28" height="14" rx="3" class="pe"/><circle cx="195" cy="153" r="4" class="pe-thin"/>` + scavC.svg, PUMPS.scav.name)}
+    ${tap('adj-new', { v: 'volamene' }, [186, 444, 170, 64], `<rect x="192" y="474" width="28" height="14" rx="3" class="pe"/><circle cx="206" cy="481" r="4" class="pe-thin"/>` + volaC.svg, PUMPS.volamene.name)}
     <!-- boilers -->
     ${B.map((b, i) => { const x0 = i ? 196 : 16;
       return tap('chem-new', {}, [x0 - 12, 262, 164, 74 + boilC[i].h], `<rect x="${x0}" y="270" width="124" height="44" rx="16" class="pe"/><circle cx="${x0 + 20}" cy="292" r="8" class="pe"/>
         <text x="${x0 + 74}" y="297" class="pmt-sub" text-anchor="middle">Log test ›</text>` + boilC[i].svg, `${bname(b.g)} — log a test`)
       + tap('adj-new', { v: 'blowdown' }, [x0 + 86, 312, 70, 24], `<path d="M${x0 + 100} 314 v8 h8" class="pe"/><path d="M${x0 + 108} 316 l12 10 v-10 l-12 10 z" class="cg-valve"/><text x="${x0 + 96}" y="327" class="cg-tiny" text-anchor="end">blowdown</text>`, `${bname(b.g)} blowdown`); }).join('')}
-    <g transform="translate(0,-80)">
+    <g transform="translate(0,-40)">
     <text x="184" y="551" class="cg-tiny">steam</text>
     <path d="M30 600 V586 L52 574 L74 586 V600 Z" class="pe"/><path d="M78 600 V586 L100 574 L122 586 V600 Z" class="pe"/>
     <text x="76" y="616" class="pmt-sub" text-anchor="middle">Kilns</text>
