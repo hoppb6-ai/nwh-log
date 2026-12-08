@@ -95,7 +95,7 @@ route('boiler', { tab: 'boiler', render: () => `${boilers().map(boilerCard).join
 
 /* ---------- blow-off sheet ---------- */
 let blow = null;
-function blowSheet() {
+export function blowSheet() {
   const c = blowNow();
   blow = { valve: c ? (c.valve === 'Open' ? 'Closed' : 'Open') : 'Open', clock: c ? c.clock : 12 };
   openSheet('Blow-off valve', `<div class="bo-edit"><div id="boWheel">${wheelSvg(blow.clock, blow.valve, 150)}</div>

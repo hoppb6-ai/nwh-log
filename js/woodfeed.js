@@ -51,7 +51,7 @@ export function feedCard() {
 const gasText = g => g.ring != null ? `${fmtNum(g.ring, 1)} CCF ring gas` : `${fmtNum(g.main)} CCF on main gas meter`;
 
 let reason = null;
-function feedSheet() {
+export function feedSheet() {
   const c = feedNow(), turningOff = !c || c.on; reason = null;
   openSheet(turningOff ? 'Wood feed off' : 'Wood feed back on', `${turningOff ? `<label>Why</label><div class="seg wrap" id="fReason">${REASONS.map(r => `<button type="button" data-act="feed-reason" data-v="${esc(r)}">${esc(r)}</button>`).join('')}</div>`
       : `<p class="muted">Off since ${md(c.date)} ${esc(c.time)} · ${esc(c.reason || '')}. Furnace must be at 650°F before wood feed goes on.</p>`}
