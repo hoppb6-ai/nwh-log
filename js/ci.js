@@ -16,15 +16,20 @@ export const CI_SEED = [
     problem: 'With both boilers running, Boiler 1 can go over 100 psi on fuel type alone (for example a change to red oak or hickory). The only way to dump the excess steam is the manual blow-off valve, which someone has to be there to open by hand.',
     idea: 'Replace or add an electrically actuated blow-off valve that opens on high pressure and closes again when pressure comes back down.',
     next: 'Wish list. Work out valve size and pressure rating, and how many overpressure events happen (the app\'s blow-off log helps).' },
+  { id: 'ci-silolevel', title: 'Fuel silo level sensor that works', from: 'Brandon', status: 'Idea', added: '2026-12-07',
+    problem: 'The radar level sensor already installed on the 56 ft sawdust silo has never worked, so it\'s written off as a bad investment. Sawdust blown in from the sander hangs in the silo like a snow globe while production runs (6:00–2:30), and the only real level is a hand rope sounding from the top hatch. Without a live level there\'s no good way to know fuel on hand, plan a boiler cleaning while the sander keeps filling the silo, or avoid paying to haul sawdust away in 40 yd dumpsters.',
+    idea: 'Option 1: fix the existing radar. Common causes are dust caked on the antenna (add an air purge), mounting too close to the fill stream, an older low-frequency unit, or setup not tuned for sawdust. Option 2: a weight-and-cable (yo-yo) sensor such as a BinMaster SmartBob, which touches the pile so dust doesn\'t fool it. Set to measure after 2:30 once the dust settles. Needs about a 56 ft cable and likely the explosion-proof (Class II dust) version. Rough guess $2,000–$3,500 standard, $4,000–$6,000 explosion-proof — not a quote.',
+    next: 'Photograph the radar nameplate, how it\'s mounted relative to the fill pipe, and its controller or error code. Kyle to call BinMaster for a SmartBob quote (56 ft cable, explosion-proof).' },
 ];
 
 const list = () => S().ci || [];
 
-/** Add the starting ideas once (deleting them later won't bring them back). Called after load. */
+/** Add each built-in idea once (deleting them later won't bring them back). Called after load. */
 export function seedCI() {
-  if (S().settings.ciSeed1) return;
-  update(s => { s.settings.ciSeed1 = 1; s.ci = s.ci || [];
-    CI_SEED.forEach(c => { if (!s.ci.some(x => x.id === c.id)) s.ci.push({ ...c, note: '' }); }); });
+  const st = S().settings, done = st.ciSeeded || (st.ciSeed1 ? ['ci-lightoff', 'ci-blowoff'] : []);
+  const add = CI_SEED.filter(c => !done.includes(c.id)); if (!add.length && st.ciSeeded) return;
+  update(s => { s.ci = s.ci || []; s.settings.ciSeeded = [...done, ...add.map(c => c.id)]; delete s.settings.ciSeed1;
+    add.forEach(c => { if (!s.ci.some(x => x.id === c.id)) s.ci.push({ ...c, note: '' }); }); });
 }
 let editing = null;
 

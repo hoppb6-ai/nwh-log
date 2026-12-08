@@ -1,5 +1,5 @@
 // Offline support. Network first (so updates arrive as soon as you're online), cached copy when offline.
-const CACHE = 'nwh4-v21';
+const CACHE = 'nwh4-v22';
 const FILES = ['./', 'index.html', 'manifest.json', 'icon-192.png', 'icon-512.png', 'css/app.css',
   'js/app.js', 'js/ui.js', 'js/util.js', 'js/store.js', 'js/pin.js', 'js/theme.js', 'js/fields.js', 'js/meters.js',
   'js/today.js', 'js/history.js', 'js/boiler.js', 'js/procs.js', 'js/exports.js', 'js/settings.js', 'js/chem.js', 'js/cards.js', 'js/reference.js', 'js/species.js', 'js/silo.js', 'js/woodfeed.js', 'js/week.js', 'js/scrubber.js', 'js/ci.js'];
