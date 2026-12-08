@@ -7,6 +7,7 @@ Boiler operator log that runs as a Home Screen app on iPhone. Free, no account, 
 **Moving from the old NWH Boiler Log:** in the old app, save a backup file. In this app, go to More → **Restore from file…** and pick it. Old water-test values, AOCs and PM tasks are kept inside your backups but are not shown.
 
 ## What it does
+- **Plant** (home screen): flow map of the boiler house — sander, silo, day bin, both boilers, main gas and ring gas, scrubber cleanings, kilns, walnut steamer, condensate pH and makeup water — each with one number and a green/yellow/red status. Tap a box to open its section.
 - **Today:** the daily checklist with a time and a note on each item, and meter readings entered one after another. Each reading shows Used/Ran since the last one. There is also a step-by-step guided round. **Share day as PNG** sends the whole day as one image.
 - **Chem:** Boiler 1 and 2 sulfite and conductivity, and condensate pH, with targets (default sulfite 20–50 ppm, conductivity ≤ 5000 µS/cm, pH 8–8.5, editable in More). Each result says what to adjust (oxygen scavenger, Vola-mene or blowdown). Log adjustments next to the tests; the chem report shows trend charts with target bands and the adjustments marked.
 - **Meter checks:** flags readings that are lower than the previous one, hour meters that ran longer than the clock time between reads, read dates that are out of order or more than a day from the log day, and much more usage than normal in a short time. Fix a flagged reading, or mark it as checked to hide the warning.
@@ -35,6 +36,7 @@ Plain HTML, CSS and JavaScript modules with no build step and no dependencies. E
 | `js/procs.js` | procedures |
 | `js/exports.js` | reports, PDF/PNG/CSV |
 | `js/settings.js` | More screen and settings |
+| `js/plant.js` | plant map home screen |
 | `js/ci.js` | CI wish list |
 | `js/reference.js` | boiler terms glossary, Michigan rules |
 | `js/pin.js` | PIN lock |

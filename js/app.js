@@ -15,6 +15,7 @@ import './exports.js';
 import './settings.js';
 import './reference.js';
 import { seedCI } from './ci.js';
+import './plant.js';
 
 let hiddenAt = null, locking = false;
 
@@ -29,7 +30,7 @@ async function start() {
   loadState(); seedCI(); applyTheme(); initEvents();
   const hdr = () => { const st = backupState(), d = $('#hdrBackup .hdr-dot'); d.hidden = !st; d.classList.toggle('warn', st === 'urgent'); $('#hdrBackup').setAttribute('aria-label', st ? 'Save backup (due)' : 'Save backup'); };
   onRender(hdr); onChange(hdr);
-  go('today', {}, { replace: true });
+  go('plant', {}, { replace: true });
   if (!pinDecided()) await lock('setup');
   else if (hasPin()) await lock('unlock');
   requestPersist();
@@ -38,7 +39,7 @@ async function start() {
     if (document.hidden) { hiddenAt = Date.now(); return; }
     const mins = Number(S().settings.lockMin) || 5;
     if (hasPin() && hiddenAt && Date.now() - hiddenAt > mins * 60000) lock('unlock');
-    else if (cur().name === 'today' || cur().name === 'run') render(); // refresh dates/timers after a long pause
+    else if (cur().name === 'today' || cur().name === 'run' || cur().name === 'plant') render(); // refresh dates/timers after a long pause
     hiddenAt = null;
   });
 
