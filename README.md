@@ -12,6 +12,7 @@ Boiler operator log that runs as a Home Screen app on iPhone. Free, no account, 
 - **Meter checks:** flags readings that are lower than the previous one, hour meters that ran longer than the clock time between reads, read dates that are out of order or more than a day from the log day, and much more usage than normal in a short time. Fix a flagged reading, or mark it as checked to hide the warning.
 - **Boiler:** blow-off valve with the handwheel (Open/Closed and marked spoke position), pressure/temperature/feed/status per boiler with warning limits, and fan speed (full operating and ignition).
 - **Procedures** (More → Reference): Boiler 1 and Scrubber startup and shutdown, plus the plant startup and shutdown sequences. Each step is time-stamped. Built-in checks: a yes/no question, waiting for 650° before wood feed, the blow-off must be closed, and a 10-minute shutdown timer that can be overridden (the override is logged). Steps are editable.
+- **CI wish list** (More → Improvements): improvement ideas with the problem, the fix, next step, whose idea and status (Idea, Pitched to CI, Approved, Done, Shelved). **Share list** sends them as text.
 - **Reference** (More): boiler terms glossary (valves, gauges & controls, components, definitions) with search, and a Michigan boiler rules summary with links.
 - **Reports:** daily report, chem report, plus meter, checklist and boiler log spreadsheets for any date range, as PDF, PNG or CSV.
 
@@ -34,6 +35,7 @@ Plain HTML, CSS and JavaScript modules with no build step and no dependencies. E
 | `js/procs.js` | procedures |
 | `js/exports.js` | reports, PDF/PNG/CSV |
 | `js/settings.js` | More screen and settings |
+| `js/ci.js` | CI wish list |
 | `js/reference.js` | boiler terms glossary, Michigan rules |
 | `js/pin.js` | PIN lock |
 | `js/ui.js` | router and click handling |

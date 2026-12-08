@@ -3,7 +3,7 @@ import { clone, uid, ymd, validHM, toast } from './util.js';
 
 export const APP = 'nwh-log';
 export const SCHEMA = 2;
-export const VERSION = '4.16.2';
+export const VERSION = '4.17';
 
 const KEY = 'nwh4.data';
 const META = 'nwh4.meta';
@@ -57,6 +57,7 @@ export function freshState() {
     scrubClean: [],  // scrubber cleanings { id, task: 'fan'|'elim', date, time, hrs (scrubber hour meter), note }
     woodFeed: [],    // wood feed on/off { id, date, time, on, reason, note }
     silo: [],        // fuel silo levels { id, date, time, rings (quarter steps), note }; older entries have down (rope ft)
+    ci: [],          // CI wish list { id, title, problem, idea, next, from, status, added, note }
     procs: {},       // edited procedures by id (built-ins are used otherwise)
     legacy: {},      // data from features the old app had that this one does not show; kept in backups
   };
@@ -82,7 +83,7 @@ function normalize(s) {
   const meterIds = s.settings.checklist.filter(i => i.meter).map(i => i.id);
   s.settings.meterOrder = [...new Set([...(s.settings.meterOrder || []).filter(id => meterIds.includes(id)), ...meterIds])];
   if (!s.settings.chem || !Array.isArray(s.settings.chem.tests) || !s.settings.chem.tests.length) s.settings.chem = { tests: clone(DEFAULT_CHEM) };
-  ['boilerLog', 'blowoff', 'fan', 'runs', 'chem', 'chemAdj', 'silo', 'woodFeed', 'scrubClean'].forEach(k => { if (!Array.isArray(s[k])) s[k] = []; });
+  ['boilerLog', 'blowoff', 'fan', 'runs', 'chem', 'chemAdj', 'silo', 'woodFeed', 'scrubClean', 'ci'].forEach(k => { if (!Array.isArray(s[k])) s[k] = []; });
   // 4.14: readings from the paper sheets (week of 11/30/26 boiler logs, December chem sheets), added once.
   // Only fills gaps: a day/meter or a chem test date that already has data is left alone.
   if (!s.settings.sheetSeed1) {

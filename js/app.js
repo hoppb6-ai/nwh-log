@@ -14,6 +14,7 @@ import './procs.js';
 import './exports.js';
 import './settings.js';
 import './reference.js';
+import { seedCI } from './ci.js';
 
 let hiddenAt = null, locking = false;
 
@@ -25,7 +26,7 @@ async function lock(mode) {
 act({ tab: el => go(el.dataset.tab, {}, { replace: true }), 'lock-now': () => hasPin() && lock('unlock') });
 
 async function start() {
-  loadState(); applyTheme(); initEvents();
+  loadState(); seedCI(); applyTheme(); initEvents();
   const hdr = () => { const st = backupState(), d = $('#hdrBackup .hdr-dot'); d.hidden = !st; d.classList.toggle('warn', st === 'urgent'); $('#hdrBackup').setAttribute('aria-label', st ? 'Save backup (due)' : 'Save backup'); };
   onRender(hdr); onChange(hdr);
   go('today', {}, { replace: true });
