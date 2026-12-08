@@ -5,6 +5,8 @@ import { act, render } from './ui.js';
 import { $, esc, uid, ymd, md, nowHM, fmtNum, stampMs, openSheet, closeSheet, toast } from './util.js';
 import { timeField, readTime } from './fields.js';
 
+/** Boiler 2's gas meter reads in cubic feet; the main meter in CCF (100 ft³). */
+export const B2_PER_CCF = 100;
 export const REASONS = ['Out of dust', 'Breakdown / repair', 'Startup', 'Shutdown', 'Other'];
 const sorted = () => [...(S().woodFeed || [])].sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time));
 export const feedNow = () => sorted().pop() || null;
@@ -21,9 +23,10 @@ export function offPeriods() {
   out.forEach(p => {
     p.hours = ((p.on ? ms(p.on) : Date.now()) - ms(p.off)) / 36e5;
     // Ring gas burned = main gas meter use minus Boiler 2's meter use over the outage (B2 is downstream of the main meter).
+    // The main meter reads in CCF and Boiler 2's in cubic feet, so Boiler 2 is divided by 100 before subtracting.
     const d = k => p.on && p.off[k] != null && p.on[k] != null ? p.on[k] - p.off[k] : null;
     const main = d('gasMain'), b2 = d('gasB2');
-    p.gas = main == null ? null : { main, b2, ring: b2 == null ? null : main - b2 };
+    p.gas = main == null ? null : { main, b2, ring: b2 == null ? null : main - b2 / B2_PER_CCF };
   });
   return out.reverse();
 }
@@ -45,7 +48,7 @@ export function feedCard() {
     ${per.length ? `<details class="card details"><summary>Wood feed off history</summary>${per.slice(0, 15).map(p => `<div class="hist"><span>${md(p.off.date)} ${esc(p.off.time)}</span><span><b>${esc(p.reason)}</b> · ${p.on ? `${fmtNum(p.hours, 1)} hrs${p.gas ? ` · ${gasText(p.gas)}` : ''}` : 'still off'}</span></div>`).join('')}</details>` : ''}`;
 }
 
-const gasText = g => g.ring != null ? `${fmtNum(g.ring)} ring gas` : `${fmtNum(g.main)} on main gas meter`;
+const gasText = g => g.ring != null ? `${fmtNum(g.ring, 1)} CCF ring gas` : `${fmtNum(g.main)} CCF on main gas meter`;
 
 let reason = null;
 function feedSheet() {
@@ -53,8 +56,8 @@ function feedSheet() {
   openSheet(turningOff ? 'Wood feed off' : 'Wood feed back on', `${turningOff ? `<label>Why</label><div class="seg wrap" id="fReason">${REASONS.map(r => `<button type="button" data-act="feed-reason" data-v="${esc(r)}">${esc(r)}</button>`).join('')}</div>`
       : `<p class="muted">Off since ${md(c.date)} ${esc(c.time)} · ${esc(c.reason || '')}. Furnace must be at 650°F before wood feed goes on.</p>`}
     ${timeField('fTime', nowHM())}
-    <div class="grid2"><label>Main gas meter<input id="fGasMain" inputmode="decimal" autocomplete="off" placeholder="optional"></label>
-      <label>Boiler 2 gas meter<input id="fGasB2" inputmode="decimal" autocomplete="off" placeholder="optional"></label></div>
+    <div class="grid2"><label>Main gas meter (CCF)<input id="fGasMain" inputmode="decimal" autocomplete="off" placeholder="optional"></label>
+      <label>Boiler 2 gas meter (ft³)<input id="fGasB2" inputmode="decimal" autocomplete="off" placeholder="optional"></label></div>
     <p class="muted small">Read both when the feed goes off and again when it's back on, and the app works out the ring gas that outage burned (main minus Boiler 2).</p>
     <label>Note</label><input id="fNote" placeholder="Optional">
     <div class="btn-row"><button data-act="feed-save" data-v="${turningOff ? 'off' : 'on'}" data-primary>Save</button></div>`);
