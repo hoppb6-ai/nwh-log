@@ -129,8 +129,8 @@ function condBox() {
 }
 function waterBox() {
   const u = lastUse('water');
-  return box({ go: 'm:water', icon: 'water', name: 'Makeup water', big: u ? fmtNum(u.used) : '—', tag: [u ? `used ${md(u.from.day)}→${md(u.to.day)}` : '', u ? 'from water meter' : ''],
-    lines: u ? [`Used between the water meter reads of ${md(u.from.day)} and ${md(u.to.day)}`, `Meter now ${fmtNum(u.to.value)}`] : ['Needs two readings'] });
+  return box({ go: 'm:water', icon: 'water', name: 'Makeup water', big: u ? `${fmtNum(u.used)} gal` : '—', tag: [u ? `used ${md(u.from.day)}→${md(u.to.day)}` : '', u ? 'from water meter' : ''],
+    lines: u ? [`Used between the water meter reads of ${md(u.from.day)} and ${md(u.to.day)}`, `Meter now ${fmtNum(u.to.value)} gal`] : ['Needs two readings'] });
 }
 
 /* ---------- the drawing ---------- */
