@@ -5,7 +5,7 @@ import { route, act, go, render } from './ui.js';
 import { esc, ymd, md, fmtNum, round2, daysBetween, addDays, openSheet, closeSheet, toast } from './util.js';
 import { series, meterDef } from './meters.js';
 import { latest, blowNow, wheelSvg, blowSheet, bsSheet } from './boiler.js';
-import { lastSounding, ringsOf, siloLevel, burnPerDay, siloSvg, siloSheet } from './silo.js';
+import { lastSounding, ringsOf, siloLevel, burnPerDay, siloSvg, siloSheet, siloEstimate } from './silo.js';
 import { speciesOn, steamerOn, speciesSheet } from './species.js';
 import { update } from './store.js';
 import { tests, latestFor, chemLevel, fmtV, target } from './chem.js';
@@ -75,9 +75,12 @@ function sanderBox() {
 function siloBox() {
   const r = lastSounding();
   if (!r) return box({ go: 'silo', art: siloSvg(null, 110), name: 'Fuel silo', wide: true, big: '—', lines: ['Not logged'] });
-  const L = siloLevel(ringsOf(r)), burn = burnPerDay(), days = L.cuft != null && burn ? L.cuft / burn : null;
-  return box({ go: 'silo', art: siloSvg(L.rings, 110), name: 'Fuel silo', wide: true, big: `${Math.round(L.pct)}%`, lv: siloStatus(days, L.pct), pct: L.pct, tag: [days != null ? `≈ ${fmtNum(days, 1)} days` : ''],
-    lines: [days != null ? `≈ ${fmtNum(days, 1)} days of fuel` : 'Days left needs day bin reads', when(r)] });
+  // Use the day-bin estimate when there's a day bin read after the sounding; otherwise the sounding itself.
+  const S0 = siloLevel(ringsOf(r)), E = siloEstimate(), L = E || S0, burn = burnPerDay(), days = L.cuft != null && burn ? L.cuft / burn : null;
+  return box({ go: 'silo', art: siloSvg(L.rings, 110), name: E ? 'Fuel silo · est.' : 'Fuel silo', wide: true, big: `${Math.round(L.pct)}%`, lv: siloStatus(days, L.pct), pct: L.pct,
+    tag: [days != null ? `≈ ${fmtNum(days, 1)} days` : '', E ? `sounded ${Math.round(S0.pct)}% ${md(r.date)}` : ''],
+    lines: [days != null ? `≈ ${fmtNum(days, 1)} days of fuel` : 'Days left needs day bin reads',
+      E ? `Estimated: sounded ${Math.round(S0.pct)}% ${when(r)}, day bin drew ${fmtNum(Math.round(E.drawn))} ft³ by ${when(E.asOf)} (sander fill not counted)` : `Sounded ${when(r)}`] });
 }
 function daybinBox() {
   const u = lastUse('daybin'), def = meterDef('daybin');

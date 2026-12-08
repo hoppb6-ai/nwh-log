@@ -37,6 +37,21 @@ export function burnPerDay() {
   return hrs >= 12 && used > 0 ? used * def.per / hrs * 24 : null;
 }
 
+/** Current level estimated from the last sounding minus what the day bin has drawn since (counts × ft³ per count).
+ *  The sander filling the silo isn't counted, so on sander days this reads low until the next sounding.
+ *  Returns null without a sounding, a diameter or a day bin read after the sounding. */
+export function siloEstimate() {
+  const r = lastSounding(), def = meterDef('daybin'); if (!r || !def || !def.per) return null;
+  const c = cfg(), L = siloLevel(ringsOf(r), c); if (L.cuft == null) return null;
+  const t0 = stampMs(r.date, r.time || '00:00'), ser = series('daybin').filter(x => x.time);
+  const before = ser.filter(x => stampMs(x.date, x.time) <= t0).pop(), after = ser.filter(x => stampMs(x.date, x.time) > t0);
+  const base = before || after[0], last = after[after.length - 1];
+  if (!base || !last || last === base) return null;
+  const drawn = Math.max(0, (last.value - base.value) * def.per), cuft = Math.max(0, L.cuft - drawn);
+  const area = Math.PI * (c.diameter / 2) ** 2, E = siloLevel(cuft / area / c.section, c);
+  return { ...E, drawn, counts: last.value - base.value, from: r, asOf: last, sounded: L };
+}
+
 /** Silo drawing: sections stacked, the dead bottom section hatched, dust filled to the level. */
 export function siloSvg(rings, h = 240) {
   const c = cfg(), n = Math.round(c.height / c.section), W = 90, top = 18, bodyH = h - top - 8, secH = bodyH / n;
@@ -72,6 +87,7 @@ export function siloCard() {
       ${L.cuft != null ? `<small>≈ ${fmtNum(Math.round(L.cuft))} ft³ on hand</small>` : '<small class="muted">Add the diameter for ft³</small>'}
       ${days != null ? `<small><b>≈ ${fmtNum(days, 1)} days</b> at ${fmtNum(Math.round(burn))} ft³/day (day bin, last 7 days)</small>` : ''}
       <small>${md(r.date)} ${esc(r.time || '')}</small>
+      ${(() => { const E = siloEstimate(); return E ? `<small><b>Now ≈ ${fmtRings(E.rings)} rings · ${Math.round(E.pct)}%</b> — day bin drew ${fmtNum(Math.round(E.drawn))} ft³ since (${md(E.asOf.date)} ${esc(E.asOf.time)}); sander fill not counted</small>` : ''; })()}
       <span class="link-like">Log silo level ›</span></div></button>
     ${sorted().length > 1 ? `<details class="card details"><summary>Silo level history</summary>${sorted().slice(-10).reverse().map(x => { const l = siloLevel(ringsOf(x)); return `<div class="hist"><span>${md(x.date)} ${esc(x.time || '')}</span><span><b>${fmtRings(l.rings)} ring${l.rings <= 1 ? "" : "s"}</b> · ${Math.round(l.pct)}%</span></div>`; }).join('')}</details>` : ''}`;
 }
