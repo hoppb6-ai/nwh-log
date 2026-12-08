@@ -12,8 +12,9 @@ import { DEFAULT_TASKS, taskStatus } from './scrubber.js';
 import { B2_PER_CCF } from './woodfeed.js';
 
 /* ---------- status cutoffs (agreed 12/07/2026) ---------- */
-/** Boiler 1 psi: green 60–70, yellow 71–90 or 45–59, red 91+ or under 45. */
-export const b1Level = p => p == null ? '' : p >= 91 || p < 45 ? 'bad' : p > 70 || p < 60 ? 'amb' : 'ok';
+/** Boiler 1 psi: green 60–80, yellow 81–90 or 45–59, red 91+ or under 45. The high side follows the pressure warning/alarm in Settings. */
+export const b1Level = p => { if (p == null) return ''; const L = S().settings.limits;
+  return p >= L.pMax || p < 45 ? 'bad' : p >= L.pAmber || p < 60 ? 'amb' : 'ok'; };
 /** Silo: red under 1 day of fuel or 95%+ full; yellow 1–3 days or 85%+ full; green otherwise. */
 export const siloStatus = (days, pct) => (days != null && days < 1) || pct >= 95 ? 'bad' : (days != null && days <= 3) || pct >= 85 ? 'amb' : 'ok';
 const worst = l => l.includes('bad') ? 'bad' : l.includes('amb') ? 'amb' : l.includes('ok') ? 'ok' : '';

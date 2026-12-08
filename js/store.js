@@ -3,7 +3,7 @@ import { clone, uid, ymd, validHM, toast } from './util.js';
 
 export const APP = 'nwh-log';
 export const SCHEMA = 2;
-export const VERSION = '4.19';
+export const VERSION = '4.20';
 
 const KEY = 'nwh4.data';
 const META = 'nwh4.meta';
@@ -41,7 +41,7 @@ export function freshState() {
       meterOrder: ['gas', 'b2hrs', 'b2gas', 'daybin', 'water', 'scrubhrs', 'b1hrs'],
       boilers: [{ id: 'b1', name: 'Boiler 1', fuel: 'Sawdust' }, { id: 'b2', name: 'Boiler 2', fuel: 'Gas' }],
       units: { temp: '°F', press: 'psi', feed: '%' },
-      limits: { pAmber: 75, pMax: 80, tAmber: 1000, tMax: 1100 },
+      limits: { pAmber: 81, pMax: 91, tAmber: 1000, tMax: 1100 },
       theme: 'auto', lockMin: 5,
       chem: { tests: clone(DEFAULT_CHEM) },
       species: ['Red oak', 'White oak', 'Hard maple', 'Soft maple', 'Walnut', 'Cherry', 'White ash', 'Hickory', 'Bigleaf maple', 'Alder', 'Basswood'], // from the BTU printout; editable
@@ -107,6 +107,8 @@ function normalize(s) {
   if (!s.settings.fixB1hrs1130) { s.settings.fixB1hrs1130 = 1;
     const r = s.days['2026-11-30'] && s.days['2026-11-30'].items && s.days['2026-11-30'].items.b1hrs;
     if (r && r.value === 18419.5) r.value = 18418.5; }
+  // 4.20: Boiler 1 pressure — green 60–80, yellow 81–90, red 91+ (only replaces the old 75/80 defaults, once)
+  if (!s.settings.lim420) { s.settings.lim420 = 1; if (s.settings.limits.pAmber === 75 && s.settings.limits.pMax === 80) Object.assign(s.settings.limits, { pAmber: 81, pMax: 91 }); }
   // 4.15: silo diameter measured at 22 ft; fill it in if it was never set
   if (s.settings.silo && s.settings.silo.diameter == null) s.settings.silo.diameter = 22;
   // 4.14: feed pump baseline as of 12/06/2026, added once (deleting these entries later won't bring them back).
