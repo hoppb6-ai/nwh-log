@@ -27,8 +27,8 @@ function calendar(month) {
 function meterHistory(id) {
   const m = meters().find(x => x.id === id) || meters()[0]; if (!m) return '';
   const ser = series(m.id);
-  return `<div class="seg wrap">${meters().map(x => `<button data-act="hist-meter" data-id="${x.id}" class="${x.id === m.id ? 'on' : ''}">${esc(x.label.replace(/ meter( reading)?$/i, '').replace(/ Gas Meter$/, ' gas'))}</button>`).join('')}</div>
-    <div class="card"><h2>${esc(m.label)}</h2>${ser.length ? `<table class="tbl"><thead><tr><th>Read</th><th class="r">Reading</th><th class="r">${m.hours ? 'Ran' : 'Used'}</th></tr></thead><tbody>
+  return `<label for="histMeter" class="sr-only">Meter</label><select id="histMeter" class="hist-pick" data-change="hist-meter-sel">${meters().map(x => `<option value="${x.id}"${x.id === m.id ? ' selected' : ''}>${esc(x.label)}</option>`).join('')}</select>
+    <div class="card">${ser.length ? `<table class="tbl"><thead><tr><th>Read</th><th class="r">Reading</th><th class="r">${m.hours ? 'Ran' : 'Used'}</th></tr></thead><tbody>
       ${ser.slice().reverse().map(r => { const c = compare(m.id, r.day, ser);
         return `<tr class="${c && c.flags.length ? 'flag' : ''}" data-act="hist-open" data-day="${r.day}" data-id="${m.id}"><td>${md(r.date)} ${esc(r.time)}${r.date !== r.day ? `<small>log ${md(r.day)}</small>` : ''}</td>
           <td class="r">${fmtNum(r.value, Math.max(m.dec || 0, decOf(r.value)))}</td><td class="r">${c && c.diff != null ? fmtNum(c.diff, m.hours ? 2 : 0) + (m.per ? `<small>${esc(vol(m, c.diff))}</small>` : '') : '—'}${c && c.flags.length ? ' <b class="warn">!</b>' : ''}</td></tr>`; }).join('')}</tbody></table>`
@@ -47,13 +47,14 @@ route('history', {
   render: ({ view = 'cal', month = ymd().slice(0, 7), meter }) => {
     const n = allFlags().length;
     return `<div class="seg"><button data-act="hist-view" data-v="cal" class="${view === 'cal' ? 'on' : ''}">Calendar</button><button data-act="hist-view" data-v="meters" class="${view === 'meters' ? 'on' : ''}">Meters</button>
-        <button data-act="hist-view" data-v="checks" class="${view === 'checks' ? 'on' : ''}">Checks${n ? ` <span class="badge">${n}</span>` : ''}</button></div>
-      ${view === 'cal' ? calendar(month) : view === 'meters' ? meterHistory(meter) : checks()}`;
+        </div>
+      ${view === 'meters' ? meterHistory(meter) : calendar(month)}`;
   },
 });
 const P = () => cur().params;
 act({
   'hist-view': el => go('history', Object.assign({}, P(), { view: el.dataset.v }), { replace: true }),
+  'hist-meter-sel': el => go('history', Object.assign({}, P(), { meter: el.value }), { replace: true }),
   'hist-meter': el => go('history', Object.assign({}, P(), { meter: el.dataset.id }), { replace: true }),
   'cal-month': el => { const d = parseYmd((P().month || ymd().slice(0, 7)) + '-01'); d.setMonth(d.getMonth() + Number(el.dataset.n)); go('history', Object.assign({}, P(), { month: ymd(d).slice(0, 7) }), { replace: true }); },
   'cal-day': el => go('today', { day: el.dataset.day }),

@@ -441,3 +441,5 @@ a.row { text-decoration: none; }
 .pmap .pe-blade { stroke: #fff; stroke-width: 1.6; stroke-linecap: round; }
 .pmap .pe-chev { fill: none; stroke: var(--faint); stroke-width: 2.2; stroke-linejoin: round; }
 .pmap .pe-chev.pmt-ok { stroke: var(--ok); } .pmap .pe-chev.pmt-amb { stroke: var(--amb); } .pmap .pe-chev.pmt-bad { stroke: var(--bad); }
+.hist-pick { margin: 4px 0 14px; font-weight: 600; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); margin: 0; }
