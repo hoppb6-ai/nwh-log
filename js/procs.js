@@ -65,7 +65,7 @@ route('procs', {
         <span class="action-ico">${POWER}</span><span class="lbl"><b>${esc(c.name.replace(/ \(.*\)/, ''))}</b><small>${esc(c.name.match(/\((.*)\)/)[1])} · ${lastTxt(k)}</small></span><span class="chev">›</span></button>`).join('')}
       ${EQUIP.map(e => `<div class="sec-head"><h2>${e.name}</h2></div><div class="card list">${Object.keys(KIND).map(k => { const id = `eq-${e.id}-${k}`, p = proc(id);
         return `<div class="proc-row"><div class="lbl"><b>${KIND[k]}</b><small>${p.steps.length} steps · ${lastTxt(id)}</small></div>
-          <button class="small secondary" data-act="proc-edit" data-id="${id}">Edit</button><button class="small" data-act="run-start" data-id="${id}">Run</button></div>`; }).join('')}</div>`).join('')}
+          <button class="small secondary" data-act="proc-edit" data-id="${id}">Edit</button><button class="small" data-act="run-start" data-id="${id}">Run</button></div>`; }).join('')}${e.id === 'b1' ? `<button class="row" data-act="go" data-to="b1manual"><span class="lbl">Boiler 1 Manual<small>Printed operation manual (startup, prestart checklist, flame-failure restart, troubleshooting)</small></span><span class="chev">›</span></button>` : ''}</div>`).join('')}
       <div class="sec-head"><h2>History</h2></div>
       <div class="card list">${S().runs.length ? S().runs.slice(-15).reverse().map(r => `<button class="hrow" data-act="run-view" data-id="${esc(r.id)}"><span class="lbl"><b>${esc(r.name)}</b><small>${esc(r.summary || '')}</small></span><span class="stamp">${md(r.date)}<br>${esc(r.time)}</span></button>`).join('') : '<p class="muted pad">No runs logged yet.</p>'}</div>`;
   },

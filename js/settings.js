@@ -24,7 +24,8 @@ route('more', {
       <div class="sec-head"><h2>Reference</h2></div><div class="card list">
         <button class="row" data-act="go" data-to="procs"><span class="lbl">Startup & shutdown procedures<small>Plant and equipment step lists</small></span>${S().activeRun ? '<span class="badge">In progress</span>' : ''}<span class="chev">›</span></button>
         <button class="row" data-act="go" data-to="glossary"><span class="lbl">Boiler terms<small>Valves, gauges, components and definitions</small></span><span class="chev">›</span></button>
-        <button class="row" data-act="go" data-to="rules"><span class="lbl">Michigan boiler rules<small>Who regulates, inspection intervals, links</small></span><span class="chev">›</span></button></div>
+        <button class="row" data-act="go" data-to="rules"><span class="lbl">Michigan boiler rules<small>Who regulates, inspection intervals, links</small></span><span class="chev">›</span></button>
+        <button class="row" data-act="go" data-to="b1manual"><span class="lbl">Boiler 1 Manual<small>Operation manual pages 16–19 and 28–32: startup, prestart checklist, troubleshooting, glossary</small></span><span class="chev">›</span></button></div>
       <div class="sec-head"><h2>Settings</h2></div><div class="card list">
         <button class="row" data-act="go" data-to="setChecklist"><span class="lbl">Checklist & meters</span><span class="chev">›</span></button>
         <button class="row" data-act="go" data-to="setChem"><span class="lbl">Water chemistry targets</span><span class="chev">›</span></button>

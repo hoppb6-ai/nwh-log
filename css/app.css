@@ -459,3 +459,35 @@ a.row { text-decoration: none; }
 .pmap .cg-tiny { font-size: 9.5px; fill: var(--muted); }
 .pmap .cg-valve { fill: var(--card); stroke: var(--text); stroke-opacity: .7; stroke-width: 1.4; stroke-linejoin: round; }
 .pmap .pmt-bold { font-weight: 700; fill: var(--text); }
+
+/* ---------- Boiler 1 Manual (v4.27) ---------- */
+.bm-jump button { font-size: 14px; }
+.bm-sec { background: var(--card); border-radius: var(--r); box-shadow: var(--shadow); margin: 10px 0; padding: 0 14px; }
+.bm-sec > summary { min-height: 52px; display: flex; align-items: center; gap: 10px; font-weight: 700; color: var(--text); cursor: pointer; padding: 8px 0; list-style: none; }
+.bm-sec > summary::-webkit-details-marker { display: none; }
+.bm-sec > summary::after { content: "▾"; margin-left: auto; color: var(--muted); font-size: 18px; transition: transform .15s; }
+.bm-sec[open] > summary::after { transform: none; } .bm-sec:not([open]) > summary::after { transform: rotate(-90deg); }
+.bm-l0 > summary .bm-t { font-size: 19px; color: var(--navy); }
+.bm-l1 > summary .bm-t { font-size: 17px; }
+.bm-l2 > summary .bm-t { font-size: 16px; }
+.bm-l1, .bm-l2 { background: var(--raise); box-shadow: inset 0 0 0 1px var(--line); }
+.bm-pg { flex: none; color: var(--muted); font-weight: 700; font-size: 14px; white-space: nowrap; }
+.bm-body { padding: 0 0 12px; font-size: 17px; line-height: 1.45; overflow-wrap: anywhere; }
+.bm-body p { margin: 8px 0; }
+.bm-toc { margin: 6px 0 10px; padding-left: 0; list-style: none; font-weight: 650; }
+.bm-toc li { padding: 3px 0; }
+.bm-list { margin: 6px 0 10px; padding-left: 0; list-style: none; }
+.bm-list li { padding: 3px 0; }
+.bm-list.sub { padding-left: 18px; }
+.bm-gh { font-weight: 750; margin: 10px 0 2px; }
+.bm-steps { list-style: none; margin: 6px 0; padding: 0; }
+.bm-steps > li { display: flex; gap: 8px; margin: 10px 0; }
+.bm-n { flex: none; }
+.bm-ck { display: flex; flex-direction: column; gap: 6px; margin: 8px 0; }
+.bm-item { display: flex; align-items: flex-start; gap: 12px; padding: 12px 10px; border-radius: 12px; background: var(--sec); color: var(--text); font-size: 17px; line-height: 1.35; cursor: pointer; }
+.bm-item input[type="checkbox"] { width: 28px; height: 28px; min-height: 0; flex: none; margin: 0; padding: 0; accent-color: var(--ok); }
+.bm-item.on { background: var(--ok-bg); }
+.bm-item.gas { box-shadow: inset 0 0 0 2px var(--navy); background: var(--card); }
+.bm-ckfoot { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 4px; }
+.bm-mark { background: #FFE08A; color: #16202B; border-radius: 3px; padding: 0 1px; }
+:root[data-theme="dark"] .bm-mark { background: #6B4E00; color: #FFE7A6; }
