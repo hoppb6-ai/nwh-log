@@ -49,10 +49,10 @@ const ICON = {
   water: '<svg viewBox="0 0 32 32"><circle cx="16" cy="16" r="10"/><path d="M16 16l5-4"/></svg>',
 };
 
-/** One tappable box: icon (or custom art), name, one big number, small lines and a status colour. */
-const box = ({ go: to, icon, art, name, big, lines = [], lv = '', wide }) => `<button class="pm-box ${lv ? 'pm-' + lv : 'pm-none'}${wide ? ' pm-wide' : ''}" ${to ? `data-act="pm-go" data-to="${to}"` : 'disabled'}>
-    <span class="pm-ico">${art || ICON[icon] || ''}</span><span class="pm-txt"><span class="pm-name">${esc(name)}</span><b class="pm-big">${big}</b>
-    ${lines.filter(Boolean).map(l => `<small>${l}</small>`).join('')}</span></button>`;
+/** One piece of equipment: the data for its map tag, plus `html` for the detail list. */
+const box = o => ({ ...o, lines: (o.lines || []).filter(Boolean), html: `<button class="pm-box ${o.lv ? 'pm-' + o.lv : 'pm-none'}${o.wide ? ' pm-wide' : ''}" ${o.go ? `data-act="pm-go" data-to="${o.go}"` : 'disabled'}>
+    <span class="pm-ico">${o.art || ICON[o.icon] || ''}</span><span class="pm-txt"><span class="pm-name">${esc(o.name)}</span><b class="pm-big">${o.big}</b>
+    ${(o.lines || []).filter(Boolean).map(l => `<small>${l}</small>`).join('')}</span></button>` });
 
 function sanderBox() {
   const sp = speciesOn(ymd());
@@ -62,12 +62,12 @@ function siloBox() {
   const r = lastSounding();
   if (!r) return box({ go: 'silo', art: siloSvg(null, 110), name: 'Fuel silo', wide: true, big: '—', lines: ['Not logged'] });
   const L = siloLevel(ringsOf(r)), burn = burnPerDay(), days = L.cuft != null && burn ? L.cuft / burn : null;
-  return box({ go: 'silo', art: siloSvg(L.rings, 110), name: 'Fuel silo', wide: true, big: `${Math.round(L.pct)}%`, lv: siloStatus(days, L.pct),
+  return box({ go: 'silo', art: siloSvg(L.rings, 110), name: 'Fuel silo', wide: true, big: `${Math.round(L.pct)}%`, lv: siloStatus(days, L.pct), pct: L.pct, tag: [days != null ? `≈ ${fmtNum(days, 1)} days` : ''],
     lines: [days != null ? `≈ ${fmtNum(days, 1)} days of fuel` : 'Days left needs day bin reads', when(r)] });
 }
 function daybinBox() {
   const u = lastUse('daybin'), def = meterDef('daybin');
-  return box({ go: 'm:daybin', icon: 'daybin', name: 'Day bin', wide: true, big: u ? `${fmtNum(u.used)} cycles` : '—',
+  return box({ go: 'm:daybin', icon: 'daybin', name: 'Day bin', wide: true, big: u ? `${fmtNum(u.used)} cycles` : '—', tag: [u && def && def.per ? `${fmtNum(u.used * def.per)} ft³ · ${span(u)}` : ''],
     lines: u ? [def && def.per ? `${fmtNum(u.used * def.per)} ft³` : '', span(u)] : ['Needs two readings'] });
 }
 function boiler1Box() {
@@ -82,14 +82,14 @@ function boiler2Box() {
 }
 function gasBox() {
   const u = lastUse('gas'), rg = ringGas();
-  return box({ go: 'm:gas', icon: 'gas', name: 'Main gas', big: u ? `${fmtNum(u.used, 1)} CCF` : '—',
+  return box({ go: 'm:gas', icon: 'gas', name: 'Main gas', big: u ? `${fmtNum(u.used, 1)} CCF` : '—', tag: [rg ? `ring gas ${fmtNum(rg.ccf, 1)}` : ''],
     lines: [u ? span(u) : 'Needs two readings', rg ? `Ring gas ${fmtNum(rg.ccf, 1)} CCF` : ''] });
 }
 function scrubBox() {
   const ts = (S().settings.scrubTasks || DEFAULT_TASKS).map(t => ({ t, st: taskStatus(t) }));
   const lv = ts.map(({ t, st }) => st.left == null ? '' : st.left <= 0 ? 'bad' : st.left <= t.every * 0.15 ? 'amb' : 'ok');
   const short = n => n.replace(/^Clean (scrubber )?/i, '').replace(/^./, c => c.toUpperCase());
-  return box({ go: 'scrub', icon: 'scrub', name: 'Scrubber', big: '', lv: worst(lv), wide: true,
+  return box({ go: 'scrub', icon: 'scrub', name: 'Scrubber', big: '', lv: worst(lv), wide: true, tag: ts.map(({ t, st }) => `${short(t.name).replace('Eliminators', 'Elim.')}: ${st.left == null ? '—' : st.left <= 0 ? `${fmtNum(-st.left, 0)} h over` : `${fmtNum(st.left, 0)} h`}`),
     lines: ts.map(({ t, st }) => `${esc(short(t.name))}: ${st.left == null ? (st.last ? 'needs hour reading' : 'not logged') : st.left <= 0 ? `<b>${fmtNum(-st.left, 0)} run hrs over</b>` : `${fmtNum(st.left, 0)} run hrs left`}`) });
 }
 function kilnBox() { return box({ icon: 'kiln', name: 'Kilns', big: 'On', lines: ['Assumed running'] }); }
@@ -100,7 +100,7 @@ function steamerBox() {
 function condBox() {
   const t = tests().find(x => x.g === 'cond' && x.kind === 'ph'), r = t && latestFor(t.id), v = r ? r.v[t.id] : null;
   const l = t ? chemLevel(t, v) : null, steam = steamerOn(ymd()).on;
-  return box({ go: 'chem', icon: 'cond', name: 'Condensate', big: v != null ? `pH ${fmtV(t, v)}` : '—', lv: l ? (steam && l.lv === 'ok' ? 'amb' : l.lv) : '', wide: true,
+  return box({ go: 'chem', icon: 'cond', name: 'Condensate', big: v != null ? `pH ${fmtV(t, v)}` : '—', lv: l ? (steam && l.lv === 'ok' ? 'amb' : l.lv) : '', wide: true, tag: [steam ? 'Steamer on — watch' : t ? `target ${target(t)}` : ''],
     lines: [t ? `Target ${target(t)}` : '', r ? `as of ${md(r.date)}` : 'No pH logged', steam ? '<b>Steamer on — watch chemistry</b>' : ''] });
 }
 function waterBox() {
@@ -108,16 +108,80 @@ function waterBox() {
   return box({ go: 'm:water', icon: 'water', name: 'Makeup water', big: u ? fmtNum(u.used) : '—', lines: [u ? span(u) : 'Needs two readings'] });
 }
 
-const flow = (cls = '') => `<div class="pm-flow ${cls}" aria-hidden="true">↓</div>`;
+/* ---------- the drawing ---------- */
+const TAG_LV = lv => lv ? 'pmt-' + lv : 'pmt-none';
+/** Label tag: name, big number, up to two short lines. Returns svg. */
+function tag(o, x, y, w) {
+  const sub = (o.tag || []).filter(Boolean).slice(0, 2), big = o.big && o.big !== '' ? o.big : '';
+  let ty = y + 13, out = `<text x="${x + 7}" y="${ty}" class="pmt-name">${esc(o.name)}</text>`;
+  if (big) { ty += 17; out += `<text x="${x + 7}" y="${ty}" class="pmt-big">${big}</text>`; }
+  sub.forEach(l => { ty += 13; out += `<text x="${x + 7}" y="${ty}" class="pmt-sub">${esc(l)}</text>`; });
+  return `<g class="${TAG_LV(o.lv)}"><rect x="${x}" y="${y}" width="${w}" height="${ty - y + 7}" rx="7" class="pmt-bg"/>${out}</g>`;
+}
+/** Tappable group: invisible hit area + drawing + tag. */
+const piece = (o, hit, art) => `<g class="pmg" ${o.go ? `data-act="pm-go" data-to="${o.go}" role="button" aria-label="${esc(o.name)}"` : ''}>
+  <rect x="${hit[0]}" y="${hit[1]}" width="${hit[2]}" height="${hit[3]}" fill="transparent"/>${art}</g>`;
+
+function siloArt(pct) {
+  const x = 142, w = 56, top = 28, n = 7, secH = 22, store = (n - 1) * secH, bot = top + store;
+  const fill = pct == null ? 0 : store * Math.min(100, pct) / 100;
+  return `<path d="M${x} ${top} L${x + w / 2} 12 L${x + w} ${top}" class="pe"/><rect x="${x}" y="${top}" width="${w}" height="${n * secH}" class="pe"/>
+    ${fill ? `<rect x="${x}" y="${(bot - fill).toFixed(1)}" width="${w}" height="${fill.toFixed(1)}" class="pe-dust"/>` : ''}
+    ${[...Array(n)].map((_, i) => `<rect x="${x}" y="${top + i * secH}" width="${w}" height="${secH}" class="${i === n - 1 ? 'pe pe-hatch' : 'pe-sec'}"/>`).join('')}
+    ${fill ? `<line x1="${x - 4}" x2="${x + w + 4}" y1="${(bot - fill).toFixed(1)}" y2="${(bot - fill).toFixed(1)}" class="pe-level"/>` : ''}
+    <path d="M${x + 8} ${top + n * secH} v8 M${x + w - 8} ${top + n * secH} v8" class="pe"/>`;
+}
+
+function mapSvg(P) {
+  const S1 = P.silo, art = {
+    sander: `<rect x="14" y="140" width="86" height="34" rx="4" class="pe"/><rect x="22" y="128" width="70" height="12" rx="2" class="pe"/>
+      <path d="M8 168 H106" class="pe-belt"/><circle cx="26" cy="180" r="4" class="pe"/><circle cx="88" cy="180" r="4" class="pe"/>
+      <path d="M30 152 h54 M30 160 h54" class="pe-thin"/>`,
+    daybin: `<path d="M252 118 H318 L298 160 H272 Z" class="pe"/><rect x="278" y="160" width="14" height="14" class="pe"/><path d="M256 126 H314" class="pe-thin"/>`,
+    b2: `<rect x="18" y="318" width="96" height="40" rx="14" class="pe"/><rect x="50" y="300" width="10" height="18" class="pe"/><circle cx="96" cy="338" r="8" class="pe"/><path d="M30 358 v8 M102 358 v8" class="pe"/>`,
+    b1: `<rect x="150" y="304" width="150" height="54" rx="18" class="pe"/><circle cx="170" cy="331" r="11" class="pe"/><path d="M166 331 l4 -6 l4 6 z" class="pe-flame"/>
+      <path d="M196 314 h90 M196 324 h90 M196 334 h90 M196 344 h90" class="pe-thin"/><path d="M165 358 v8 M285 358 v8" class="pe"/>`,
+    scrub: `<rect x="314" y="290" width="32" height="68" rx="4" class="pe"/><rect x="324" y="252" width="12" height="38" class="pe"/><path d="M318 306 h24 M318 318 h24 M318 330 h24" class="pe-thin"/><path d="M300 318 H314" class="pe"/>`,
+    kilns: `<path d="M20 506 V474 L48 458 L76 474 V506 Z" class="pe"/><path d="M80 506 V474 L108 458 L136 474 V506 Z" class="pe"/><path d="M38 506 v-18 h20 v18 M98 506 v-18 h20 v18" class="pe-thin"/>`,
+    steamer: `<rect x="212" y="470" width="116" height="36" rx="4" class="pe"/><path d="M232 462 c0 -6 6 -6 6 -12 M262 462 c0 -6 6 -6 6 -12 M292 462 c0 -6 6 -6 6 -12" class="pe-steam"/><path d="M226 506 v6 M314 506 v6" class="pe"/>`,
+    cond: `<rect x="132" y="586" width="96" height="32" rx="16" class="pe"/><path d="M148 618 v8 M212 618 v8" class="pe"/>`,
+    gasm: `<circle cx="22" cy="292" r="10" class="pe"/><path d="M22 292 l5 -4" class="pe-thin"/>`,
+    water: `<circle cx="60" cy="602" r="9" class="pe"/><path d="M60 602 l4 -3" class="pe-thin"/>`,
+  };
+  const pipes = `
+    <path d="M57 128 V8 H170 V12" class="pp-dust"/>
+    <path d="M198 182 H232 V100 H285 V118" class="pp-dust"/>
+    <path d="M285 174 V304" class="pp-dust"/>
+    <path d="M0 292 H12 M32 292 H140 V331 H150" class="pp-gas"/><path d="M90 292 V318" class="pp-gas"/>
+    <path d="M114 338 H136 V440 M150 348 H136" class="pp-steam"/><path d="M48 440 H270 M48 440 V458 M270 440 V470" class="pp-steam"/>
+    <path d="M136 490 H176 V586" class="pp-cond"/>
+    <path d="M0 602 H51 M69 602 H132" class="pp-water"/>
+    <path d="M228 602 H352 V424" class="pp-cond"/><path d="M346 432 L352 422 L358 432" class="pp-cond"/>`;
+  return `<svg class="pmap" viewBox="0 0 360 690" role="img" aria-label="Plant map">
+    ${pipes}
+    ${piece(P.sander, [4, 120, 110, 108], art.sander + tag(P.sander, 8, 190, 104))}
+    ${piece(S1, [130, 6, 82, 236], siloArt(S1.pct) + tag(S1, 124, 200, 98))}
+    ${piece(P.daybin, [236, 110, 124, 118], art.daybin + tag(P.daybin, 232, 180, 126))}
+    ${piece(P.gas, [0, 232, 104, 72], art.gasm + tag(P.gas, 4, 234, 96))}
+    ${piece(P.b2, [8, 280, 118, 140], art.b2 + tag(P.b2, 8, 372, 112))}
+    ${piece(P.b1, [146, 296, 162, 124], art.b1 + tag(P.b1, 148, 372, 104))}
+    ${piece(P.scrub, [256, 248, 104, 172], art.scrub + tag(P.scrub, 256, 372, 100))}
+    ${piece(P.kiln, [14, 452, 128, 104], art.kilns + tag(P.kiln, 16, 514, 122))}
+    ${piece(P.steamer, [206, 446, 128, 110], art.steamer + tag(P.steamer, 208, 518, 122))}
+    ${piece(P.water, [0, 590, 120, 78], art.water + tag(P.water, 4, 618, 108))}
+    ${piece(P.cond, [124, 580, 120, 88], art.cond + tag(P.cond, 122, 630, 130))}
+  </svg>`;
+}
 
 route('plant', {
   tab: 'plant',
-  render: () => `<div class="pm">
-    <div class="pm-lane"><h2>Fuel</h2><div class="pm-row">${sanderBox()}<span class="pm-arrow" aria-hidden="true">→</span>${siloBox()}</div>${flow('pm-flow-s')}<div class="pm-row">${daybinBox()}</div></div>${flow()}
-    <div class="pm-lane"><h2>Boilers</h2><div class="pm-row">${boiler1Box()}</div><div class="pm-row">${gasBox()}${boiler2Box()}</div><div class="pm-row">${scrubBox()}</div></div>${flow()}
-    <div class="pm-lane"><h2>Steam out</h2><div class="pm-row">${kilnBox()}${steamerBox()}</div></div>${flow()}
-    <div class="pm-lane"><h2>Return</h2><div class="pm-row">${condBox()}</div><div class="pm-row">${waterBox()}</div></div>
-    <p class="pm-key"><span class="pm-dot pm-ok"></span>OK <span class="pm-dot pm-amb"></span>Watch <span class="pm-dot pm-bad"></span>Act now <span class="pm-dot pm-none"></span>No status</p></div>`,
+  render: () => {
+    const P = { sander: sanderBox(), silo: siloBox(), daybin: daybinBox(), b1: boiler1Box(), b2: boiler2Box(), gas: gasBox(), scrub: scrubBox(),
+      kiln: kilnBox(), steamer: steamerBox(), cond: condBox(), water: waterBox() };
+    return `<div class="pm">${mapSvg(P)}
+      <p class="pm-key"><span class="pm-dot pm-ok"></span>OK <span class="pm-dot pm-amb"></span>Watch <span class="pm-dot pm-bad"></span>Act now <span class="pm-dot pm-none"></span>No status · tap any piece</p>
+      <details class="card details"><summary>All numbers</summary><div class="pm-list">${Object.values(P).map(o => o.html).join('')}</div></details></div>`;
+  },
 });
 
 /** Open the section behind a box. Sections on longer screens are scrolled into view. */

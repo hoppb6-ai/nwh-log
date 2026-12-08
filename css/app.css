@@ -408,3 +408,31 @@ a.row { text-decoration: none; }
 .pm-key { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; font-size: 13px; color: var(--muted); margin: 14px 2px; }
 .pm-dot { display: inline-block; width: 12px; height: 12px; border-radius: 3px; background: var(--line); }
 .pm-dot.pm-ok { background: var(--ok); } .pm-dot.pm-amb { background: var(--amb); } .pm-dot.pm-bad { background: var(--bad); }
+/* plant map drawing (4.19) */
+.pmap { width: 100%; height: auto; display: block; color: var(--text); margin: 4px 0 0; }
+.pmap .pe { fill: var(--card); stroke: var(--text); stroke-opacity: .7; stroke-width: 1.6; stroke-linejoin: round; }
+.pmap .pe-thin { fill: none; stroke: var(--text); stroke-opacity: .35; stroke-width: 1.2; }
+.pmap .pe-hatch { fill: var(--sec); }
+.pmap .pe-dust { fill: #C9A26B; }
+.pmap .pe-level { stroke: #E07B00; stroke-width: 2.5; }
+.pmap .pe-belt { stroke: var(--text); stroke-opacity: .55; stroke-width: 3; stroke-linecap: round; }
+.pmap .pe-flame { fill: #E07B00; }
+.pmap .pe-steam { fill: none; stroke: var(--faint); stroke-width: 2; stroke-linecap: round; }
+.pmap [class^="pp-"] { fill: none; stroke-width: 3.5; stroke-linecap: round; stroke-linejoin: round; opacity: .75; }
+.pmap .pp-dust { stroke: #B8864B; stroke-dasharray: 2 5; }
+.pmap .pp-gas { stroke: #D9A400; }
+.pmap .pp-steam { stroke: #C0504D; }
+.pmap .pp-cond, .pmap .pp-water { stroke: #3B7DD8; }
+.pmap .pp-water { stroke-dasharray: 7 4; }
+.pmap-lane { font-size: 10px; font-weight: 700; letter-spacing: .08em; fill: var(--faint); }
+.pmap .pmg { cursor: pointer; } .pmap .pmg:active { opacity: .6; }
+.pmap .pmt-bg { fill: var(--card); stroke: var(--line); stroke-width: 1.2; }
+.pmap .pmt-ok .pmt-bg { fill: var(--ok-bg); stroke: var(--ok); stroke-width: 2; }
+.pmap .pmt-amb .pmt-bg { fill: var(--amb-bg); stroke: var(--amb); stroke-width: 2; }
+.pmap .pmt-bad .pmt-bg { fill: var(--bad-bg); stroke: var(--bad); stroke-width: 2.5; }
+.pmap .pmt-name { font-size: 10.5px; font-weight: 650; fill: var(--muted); }
+.pmap .pmt-big { font-size: 15px; font-weight: 750; fill: var(--text); }
+.pmap .pmt-bad .pmt-big { fill: var(--bad); } .pmap .pmt-amb .pmt-big { fill: var(--amb); }
+.pmap .pmt-sub { font-size: 10.5px; fill: var(--muted); }
+.pm-list { padding-top: 10px; } .pm-list .pm-box { width: 100%; margin-bottom: 8px; }
+.pmap .pe-sec { fill: none; stroke: var(--text); stroke-opacity: .7; stroke-width: 1.6; }
