@@ -83,15 +83,23 @@ function daybinBox() {
   return box({ go: 'm:daybin', icon: 'daybin', name: 'Day bin', wide: true, big: u ? `${fmtNum(u.used)} cycles` : '—', tag: [u && def && def.per ? `${fmtNum(u.used * def.per)} ft³ · ${span(u)}` : ''],
     lines: u ? [def && def.per ? `${fmtNum(u.used * def.per)} ft³` : '', span(u)] : ['Needs two readings'] });
 }
+/** Latest sulfite and conductivity for a boiler as dot lines: [{ lv, t }]. */
+function chemLines(b) {
+  return ['sulfite', 'cond'].map(kind => { const t = tests().find(x => x.g === b && x.kind === kind); if (!t) return null;
+    const r = latestFor(t.id), v = r ? r.v[t.id] : null, l = chemLevel(t, v);
+    return { lv: l ? l.lv : '', t: `${kind === 'sulfite' ? 'Sulfite' : 'Cond.'} ${v != null ? `${fmtV(t, v)} ${kind === 'sulfite' ? 'ppm' : 'µS'}` : '—'}`, date: r && r.date }; }).filter(Boolean);
+}
+const chemText = c => `${c.t}${c.date ? ` (${md(c.date)})` : ''}${c.lv === 'bad' ? ' — out of range' : c.lv === 'amb' ? ' — near limit' : ''}`;
+
 function boiler1Box() {
   const r = latest('b1', 'press'), p = r ? Number(r.press) : null, h = series('b1hrs').pop();
-  return box({ go: 'boiler', icon: 'boiler', name: 'Boiler 1 · wood', big: p != null ? `${fmtNum(p)} psi` : '—', lv: b1Level(p, r && r.status), wide: true,
-    lines: [r ? `as of ${when(r)}` : 'No pressure logged', h ? `${fmtNum(h.value, 1)} hrs` : ''] });
+  return box({ go: 'boiler', icon: 'boiler', name: 'Boiler 1 · wood', big: p != null ? `${fmtNum(p)} psi` : '—', lv: b1Level(p, r && r.status), wide: true, tag: chemLines('b1'),
+    lines: [r ? `as of ${when(r)}` : 'No pressure logged', h ? `${fmtNum(h.value, 1)} hrs` : '', ...chemLines('b1').map(chemText)] });
 }
 function boiler2Box() {
   const u = lastUse('b2gas'), r = latest('b2', 'press');
-  return box({ go: 'm:b2gas', icon: 'boiler', name: 'Boiler 2 · gas', big: u ? `${fmtNum(u.used / B2_PER_CCF, 1)} CCF` : '—', tag: [u ? span(u) : ''],
-    lines: [u ? `gas used ${span(u)}` : 'Needs two gas readings', r ? `${fmtNum(r.press)} psi ${when(r)}` : ''] });
+  return box({ go: 'm:b2gas', icon: 'boiler', name: 'Boiler 2 · gas', big: u ? `${fmtNum(u.used / B2_PER_CCF, 1)} CCF` : '—', tag: [u ? span(u) : '', ...chemLines('b2')],
+    lines: [u ? `gas used ${span(u)}` : 'Needs two gas readings', r ? `${fmtNum(r.press)} psi ${when(r)}` : '', ...chemLines('b2').map(chemText)] });
 }
 function gasBox() {
   const u = lastUse('gas'), rg = ringGas();
@@ -129,7 +137,7 @@ function waterBox() {
 const TAG_LV = lv => lv ? 'pmt-' + lv : 'pmt-none';
 /** Label tag: name, big number, up to two short lines. Returns svg. */
 function tag(o, x, y, w) {
-  const sub = (o.tag || []).filter(Boolean).slice(0, 2), big = o.big && o.big !== '' ? o.big : '';
+  const sub = (o.tag || []).filter(Boolean).slice(0, 3), big = o.big && o.big !== '' ? o.big : '';
   let ty = y + 13, out = `<text x="${x + 7}" y="${ty}" class="pmt-name">${esc(o.name)}</text>`;
   if (big) { ty += 17; out += `<text x="${x + 7}" y="${ty}" class="pmt-big">${big}</text>`; }
   sub.forEach(l => { ty += 14;
@@ -174,24 +182,24 @@ function mapSvg(P) {
     <path d="M198 182 H232 V100 H285 V118" class="pp-dust"/>
     <path d="M285 174 V324" class="pp-dust"/><g transform="translate(0,20)">
     <path d="M0 302 H13 M31 302 H140 V331 H150" class="pp-gas"/><path d="M90 302 V318" class="pp-gas"/>
-    <path d="M114 338 H136 V440 M150 348 H136" class="pp-steam"/><path d="M48 440 H270 M48 440 V458 M270 440 V470" class="pp-steam"/>
+    <path d="M114 338 H136 V470 M150 348 H136" class="pp-steam"/><g transform="translate(0,30)"><path d="M48 440 H270 M48 440 V458 M270 440 V470" class="pp-steam"/>
     <path d="M136 490 H176 V586" class="pp-cond"/>
     <path d="M0 602 H51 M69 602 H132" class="pp-water"/>
-    <path d="M228 602 H352 V424" class="pp-cond"/><path d="M346 432 L352 422 L358 432" class="pp-cond"/></g>`;
-  return `<svg class="pmap" viewBox="0 0 360 712" role="img" aria-label="Plant map">
+    <path d="M228 602 H352 V424" class="pp-cond"/><path d="M346 432 L352 422 L358 432" class="pp-cond"/></g></g>`;
+  return `<svg class="pmap" viewBox="0 0 360 742" role="img" aria-label="Plant map">
     ${pipes}
     ${piece(P.sander, [2, 100, 116, 150], `<g transform="translate(0,-20)">${art.sander}</g>` + tag(P.sander, 4, 170, 116))}
     ${piece(S1, [130, 6, 82, 236], siloArt(S1.pct) + tag(S1, 124, 200, 98))}
     ${piece(P.daybin, [236, 110, 124, 118], art.daybin + tag(P.daybin, 232, 180, 126))}
     <g transform="translate(0,20)">
     ${piece(P.gas, [0, 228, 110, 84], art.gasm + tag(P.gas, 4, 230, 104))}
-    ${piece(P.b2, [8, 280, 118, 140], art.b2 + tag(P.b2, 8, 372, 112))}
-    ${piece(P.b1, [146, 296, 162, 124], art.b1 + tag(P.b1, 148, 372, 104))}
+    ${piece(P.b2, [8, 280, 118, 180], art.b2 + tag(P.b2, 8, 372, 112))}
+    ${piece(P.b1, [146, 296, 108, 164], art.b1 + tag(P.b1, 146, 372, 108))}
     ${piece(P.scrub, [256, 248, 104, 172], art.scrub + tag(P.scrub, 256, 372, 100))}
-    ${piece(P.kiln, [14, 452, 128, 104], art.kilns + tag(P.kiln, 16, 514, 122))}
+    <g transform="translate(0,30)">${piece(P.kiln, [14, 452, 128, 104], art.kilns + tag(P.kiln, 16, 514, 122))}
     ${piece(P.steamer, [206, 446, 128, 110], art.steamer + tag(P.steamer, 208, 518, 122))}
     ${piece(P.water, [0, 590, 120, 78], art.water + tag(P.water, 4, 618, 108))}
-    ${piece(P.cond, [124, 580, 120, 88], art.cond + tag(P.cond, 122, 630, 130))}</g>
+    ${piece(P.cond, [124, 580, 120, 88], art.cond + tag(P.cond, 122, 630, 130))}</g></g>
   </svg>`;
 }
 
