@@ -6,8 +6,7 @@ import { $, esc, ymd, addDays, parseYmd, mdy, md, longDate, nowHM, normTime, fmt
 import { activeRunCard } from './procs.js';
 import { timeField, readTime } from './fields.js';
 import { chemTodayHtml } from './chem.js';
-import { speciesCard } from './species.js';
-import { weekCard } from './week.js';
+import { paperLogCard } from './week.js';
 import { shareCanvas, SHARE } from './exports.js';
 import { meterCards, defaultFrom } from './cards.js';
 
@@ -91,16 +90,13 @@ route('today', {
           <input type="date" value="${day}" data-change="day-pick" aria-label="Pick a date"></label>
         <button class="icon-btn ghost" data-act="day-shift" data-n="1" aria-label="Next day">›</button></div>
       ${isToday ? '' : '<button class="link-btn center-btn" data-act="day-today">Back to today</button>'}
-      <div class="card summary">${ring(cDone + mDone, plain.length + ms.length)}
-        <div><b>${cDone + mDone} of ${plain.length + ms.length} done</b><small>Checklist ${cDone}/${plain.length} · Meters ${mDone}/${ms.length}</small>
+      <div class="card summary">${ring(mDone, ms.length)}
+        <div><b>${mDone} of ${ms.length} meters read</b>
         ${flags.length ? `<small class="warn">${flags.length} reading${flags.length > 1 ? 's' : ''} to check</small>` : ''}</div></div>
-      <section><div class="sec-head"><h2>Checklist</h2><span class="count">${cDone}/${plain.length}</span></div>
-        <div class="card list">${plain.map(it => plainRow(day, it)).join('')}</div></section>
-      ${speciesCard(day)}
       <section><div class="sec-head"><h2>Meter readings</h2><span class="count">${mDone}/${ms.length}</span>
         ${mDone < ms.length ? '<button class="small" data-act="meter-seq">Enter readings</button>' : ''}</div>
         <div class="card list">${ms.map(m => meterRow(day, m)).join('')}</div></section>
-      ${weekCard(day)}
+      ${paperLogCard(day)}
       ${chemTodayHtml(day)}
       <div class="btn-row share-row"><button data-act="today-png">${SHARE} Share meter PNG</button><button class="secondary" data-act="report-open">${ICON.doc} Report</button></div>
       <button class="link-btn center-btn" data-act="round-start">${ICON.play} Guided round</button>

@@ -40,6 +40,14 @@ export function weekCard(day) {
     ${paperCard(rows, n, to)}</section>`;
 }
 
+/** Just the paper log lines for the week of `day` (the weekly start/end table is left to the exports). */
+export function paperLogCard(day) {
+  const { to } = weekFor(day), rows = weekRows(day);
+  if (!rows.some(r => r.start)) return '';
+  const n = (m, v) => fmtNum(v, Math.max(m.dec || 0, decOf(v)));
+  return paperCard(rows, n, to);
+}
+
 /** The bottom lines of the two paper weekly logs, filled in from the same numbers. */
 const SHEETS = [
   { name: 'Boiler #1 Log', lines: [['Gas Usage', 'gas'], ['Dust Usage', 'daybin'], ['Operation Hours', 'b1hrs'], ['Water Meter Reading', 'water', 'end']] },

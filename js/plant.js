@@ -1,12 +1,13 @@
 // Plant map: the home screen. A flow diagram of the boiler house — fuel in, steam out, condensate back —
 // with one number and a green / yellow / red status on each piece. Tap a box to open its section.
 import { S } from './store.js';
-import { route, act, go } from './ui.js';
-import { esc, ymd, md, fmtNum, round2, daysBetween, addDays } from './util.js';
+import { route, act, go, render } from './ui.js';
+import { esc, ymd, md, fmtNum, round2, daysBetween, addDays, openSheet, closeSheet, toast } from './util.js';
 import { series, meterDef } from './meters.js';
 import { latest } from './boiler.js';
 import { lastSounding, ringsOf, siloLevel, burnPerDay, siloSvg } from './silo.js';
-import { speciesOn, steamerOn } from './species.js';
+import { speciesOn, steamerOn, speciesSheet } from './species.js';
+import { update } from './store.js';
 import { tests, latestFor, chemLevel, fmtV, target } from './chem.js';
 import { DEFAULT_TASKS, taskStatus } from './scrubber.js';
 import { B2_PER_CCF } from './woodfeed.js';
@@ -220,11 +221,21 @@ const scrollTo = text => setTimeout(() => {
   if (h) h.scrollIntoView({ behavior: 'smooth', block: 'start' });
 }, 60);
 act({
+  'pm-steam': () => {
+    const day = ymd(), on = !steamerOn(day).on;
+    update(s => { const d = s.days[day] = s.days[day] || { items: {} }; d.steamer = on;
+      const prev = Object.keys(s.days).filter(x => x < day && s.days[x].steamer != null).sort().pop();
+      if ((prev ? !!s.days[prev].steamer : false) === on) delete d.steamer; });
+    closeSheet(); render(); toast(`Steamer ${on ? 'on' : 'off'} from ${md(day)} on`);
+  },
   'pm-go': el => {
     const to = el.dataset.to;
     if (to.startsWith('m:')) return go('history', { view: 'meters', meter: to.slice(2) });
-    if (to === 'sander') { go('today'); setTimeout(() => { const b = document.querySelector('#main [data-act="sp-open"]'); if (b) b.click(); }, 60); return; }
-    if (to === 'steamer') { go('today'); return scrollTo('Walnut steamer'); }
+    if (to === 'sander') return speciesSheet(ymd());
+    if (to === 'steamer') { const on = steamerOn(ymd()).on;
+      return openSheet('Walnut steamer', `<p>The steamer is <b>${on ? 'on' : 'off'}</b>${steamerBox().tag.length ? ` — ${esc(steamerBox().tag.join(', '))}` : ''}.</p>
+        <p class="muted small">Counted by the day. Turning it ${on ? 'off' : 'on'} applies from today.</p>
+        <div class="btn-row"><button data-act="pm-steam" data-primary>Turn steamer ${on ? 'off' : 'on'} today</button><button class="secondary" data-act="sheet-close">Cancel</button></div>`); }
     if (to === 'silo') { go('boiler'); return scrollTo('Fuel silo'); }
     if (to === 'scrub') { go('boiler'); return scrollTo('Scrubber cleaning'); }
     go(to);
