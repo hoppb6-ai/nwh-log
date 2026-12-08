@@ -127,6 +127,7 @@ route('setBoilers', {
       <div class="card"><h2>Units</h2><div class="grid3"><label>Pressure<input value="${esc(u.press)}" data-change="unit" data-k="press"></label><label>Temp<input value="${esc(u.temp)}" data-change="unit" data-k="temp"></label><label>Feed<input value="${esc(u.feed)}" data-change="unit" data-k="feed"></label></div></div>
       <div class="card"><h2>Warning limits</h2><div class="grid2">
         <label>Pressure warning<input inputmode="decimal" value="${L.pAmber}" data-change="lim" data-k="pAmber"></label><label>Pressure alarm<input inputmode="decimal" value="${L.pMax}" data-change="lim" data-k="pMax"></label>
+        <label>Boiler 1 low warning (under)<input inputmode="decimal" value="${L.pLow}" data-change="lim" data-k="pLow"></label><label>Boiler 1 low alarm (under)<input inputmode="decimal" value="${L.pLowMax}" data-change="lim" data-k="pLowMax"></label>
         <label>Temp warning<input inputmode="decimal" value="${L.tAmber}" data-change="lim" data-k="tAmber"></label><label>Temp alarm<input inputmode="decimal" value="${L.tMax}" data-change="lim" data-k="tMax"></label></div></div>
       <div class="card"><h2>Report header</h2><div class="grid2"><label>Employer<input value="${esc(st.employer || '')}" data-change="hdr" data-k="employer"></label><label>Operator<input value="${esc(st.operator || '')}" data-change="hdr" data-k="operator"></label></div></div>`;
   },

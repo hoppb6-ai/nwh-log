@@ -22,10 +22,12 @@ export function latest(b, field) {
   return sorted(l).pop() || null;
 }
 
-export function level(field, v) {
+/** Status colour for a reading. Low pressure only counts for Boiler 1 while it isn't shut off (Boiler 2 sits at 0 as backup). */
+export function level(field, v, b, status) {
   const L = S().settings.limits;
-  if (v == null) return '';
-  if (field === 'press') return v >= L.pMax ? 'bad' : v >= L.pAmber ? 'amb' : '';
+  if (v == null || v === '') return '';
+  const low = field === 'press' && b === 'b1' && status !== 'Off' && L.pLow != null;
+  if (field === 'press') return v >= L.pMax || (low && v < L.pLowMax) ? 'bad' : v >= L.pAmber || (low && v < L.pLow) ? 'amb' : '';
   if (field === 'temp') return v >= L.tMax ? 'bad' : v >= L.tAmber ? 'amb' : '';
   return '';
 }
@@ -66,7 +68,7 @@ function spark(b, f) {
 }
 
 function readingTile(b, f, label, unit) {
-  const r = latest(b, f), lv = r ? level(f, r[f]) : '';
+  const r = latest(b, f), lv = r ? level(f, r[f], b, r.status) : '';
   return `<div class="tile ${lv}"><small>${label}</small><b>${r ? fmtNum(r[f], f === 'feed' ? 1 : 0) : '—'}<span class="u">${esc(unit)}</span></b>${spark(b, f)}<small>${r ? stamp(r) : 'No reading'}</small></div>`;
 }
 
@@ -134,7 +136,7 @@ function bsSheet(bid, rec) {
     ${timeField('bsTime', rec ? rec.time : nowHM())}${rec ? `<p class="muted">Logged ${mdy(rec.date)}</p>` : ''}
     <label>Note</label><input id="bsNote" value="${esc(rec && rec.note || '')}" placeholder="Optional">
     <div class="btn-row"><button data-act="bs-save" data-primary>Save</button>${rec ? '<button class="danger secondary" data-act="bs-del">Delete</button>' : '<button class="secondary" data-act="sheet-close">Cancel</button>'}</div>
-    <p class="muted small">Pressure warning at ${L.pAmber}, alarm at ${L.pMax} ${esc(U.press)}; temp warning at ${L.tAmber}, alarm at ${L.tMax}${esc(U.temp)}. Change in More › Settings.</p>`);
+    <p class="muted small">Pressure warning at ${L.pAmber}, alarm at ${L.pMax} ${esc(U.press)} (Boiler 1 low: warning under ${L.pLow}, alarm under ${L.pLowMax}); temp warning at ${L.tAmber}, alarm at ${L.tMax}${esc(U.temp)}. Change in More › Settings.</p>`);
   setTimeout(() => $('#bsP') && $('#bsP').focus(), 80);
 }
 const num = id => { const v = $(id).value.trim(); return v === '' ? null : Number(v); };
@@ -144,7 +146,9 @@ act({
   'bs-st': el => document.querySelectorAll('#bsSt button').forEach(b => b.classList.toggle('on', b === el)),
   'bs-check': () => {
     const p = num('#bsP'), t = num('#bsT'), w = [];
-    if (level('press', p) === 'bad') w.push(`Pressure ${p} is at or above the alarm limit`); else if (level('press', p) === 'amb') w.push(`Pressure ${p} is high`);
+    const pl = level('press', p, bsCtx.b), L = S().settings.limits, lowP = p != null && L.pLow != null && p < L.pLow;
+    if (pl === 'bad') w.push(lowP ? `Pressure ${p} is very low — Boiler 2 should be carrying the load` : `Pressure ${p} is at or above the alarm limit`);
+    else if (pl === 'amb') w.push(lowP ? `Pressure ${p} is low` : `Pressure ${p} is high`);
     if (level('temp', t) === 'bad') w.push(`Temp ${t} is at or above the alarm limit`); else if (level('temp', t) === 'amb') w.push(`Temp ${t} is high`);
     $('#bsWarn').textContent = w.map(x => '! ' + x).join('  ');
   },

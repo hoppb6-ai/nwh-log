@@ -3,7 +3,7 @@ import { clone, uid, ymd, validHM, toast } from './util.js';
 
 export const APP = 'nwh-log';
 export const SCHEMA = 2;
-export const VERSION = '4.20';
+export const VERSION = '4.20.1';
 
 const KEY = 'nwh4.data';
 const META = 'nwh4.meta';
@@ -41,7 +41,7 @@ export function freshState() {
       meterOrder: ['gas', 'b2hrs', 'b2gas', 'daybin', 'water', 'scrubhrs', 'b1hrs'],
       boilers: [{ id: 'b1', name: 'Boiler 1', fuel: 'Sawdust' }, { id: 'b2', name: 'Boiler 2', fuel: 'Gas' }],
       units: { temp: '°F', press: 'psi', feed: '%' },
-      limits: { pAmber: 81, pMax: 91, tAmber: 1000, tMax: 1100 },
+      limits: { pAmber: 81, pMax: 91, pLow: 60, pLowMax: 45, tAmber: 1000, tMax: 1100 },
       theme: 'auto', lockMin: 5,
       chem: { tests: clone(DEFAULT_CHEM) },
       species: ['Red oak', 'White oak', 'Hard maple', 'Soft maple', 'Walnut', 'Cherry', 'White ash', 'Hickory', 'Bigleaf maple', 'Alder', 'Basswood'], // from the BTU printout; editable

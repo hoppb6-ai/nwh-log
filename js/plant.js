@@ -12,9 +12,9 @@ import { DEFAULT_TASKS, taskStatus } from './scrubber.js';
 import { B2_PER_CCF } from './woodfeed.js';
 
 /* ---------- status cutoffs (agreed 12/07/2026) ---------- */
-/** Boiler 1 psi: green 60–80, yellow 81–90 or 45–59, red 91+ or under 45. The high side follows the pressure warning/alarm in Settings. */
-export const b1Level = p => { if (p == null) return ''; const L = S().settings.limits;
-  return p >= L.pMax || p < 45 ? 'bad' : p >= L.pAmber || p < 60 ? 'amb' : 'ok'; };
+/** Boiler 1 psi: green 60–80, yellow 81–90 or 45–59, red 91+ or under 45 (same limits as the Boiler tab, editable in Settings). */
+export const b1Level = (p, status) => { if (p == null) return ''; const L = S().settings.limits, low = status !== 'Off';
+  return p >= L.pMax || (low && p < L.pLowMax) ? 'bad' : p >= L.pAmber || (low && p < L.pLow) ? 'amb' : 'ok'; };
 /** Silo: red under 1 day of fuel or 95%+ full; yellow 1–3 days or 85%+ full; green otherwise. */
 export const siloStatus = (days, pct) => (days != null && days < 1) || pct >= 95 ? 'bad' : (days != null && days <= 3) || pct >= 85 ? 'amb' : 'ok';
 const worst = l => l.includes('bad') ? 'bad' : l.includes('amb') ? 'amb' : l.includes('ok') ? 'ok' : '';
@@ -73,7 +73,7 @@ function daybinBox() {
 }
 function boiler1Box() {
   const r = latest('b1', 'press'), p = r ? Number(r.press) : null, h = series('b1hrs').pop();
-  return box({ go: 'boiler', icon: 'boiler', name: 'Boiler 1 · wood', big: p != null ? `${fmtNum(p)} psi` : '—', lv: b1Level(p), wide: true,
+  return box({ go: 'boiler', icon: 'boiler', name: 'Boiler 1 · wood', big: p != null ? `${fmtNum(p)} psi` : '—', lv: b1Level(p, r && r.status), wide: true,
     lines: [r ? `as of ${when(r)}` : 'No pressure logged', h ? `${fmtNum(h.value, 1)} hrs` : ''] });
 }
 function boiler2Box() {
