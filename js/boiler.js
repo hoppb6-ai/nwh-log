@@ -1,6 +1,6 @@
 // Boiler status: blow-off valve handwheel, boiler readings (pressure / temp / feed / status) and fan speed.
 import { S, update } from './store.js';
-import { route, act, render } from './ui.js';
+import { route, act, render, pageHead } from './ui.js';
 import { $, esc, uid, ymd, md, mdy, nowHM, fmtNum, stampMs, openSheet, closeSheet, toast, haptic } from './util.js';
 import { timeField, readTime } from './fields.js';
 import { siloCard } from './silo.js';
@@ -91,7 +91,7 @@ function fanCard() {
 const fanArc = hz => { const f = Math.max(0, Math.min(1, (Number(hz) || 0) / FAN_MAX)), L = 125.7;
   return `<svg class="arc" viewBox="0 0 100 54" aria-hidden="true"><path d="M10 50a40 40 0 0180 0" class="arc-bg"/><path d="M10 50a40 40 0 0180 0" class="arc-fg" stroke-dasharray="${(f * L).toFixed(1)} ${L}"/></svg>`; };
 
-route('boiler', { tab: 'boiler', render: () => `${boilers().map(boilerCard).join('')}<div class="sec-head"><h2>Blow-off valve</h2></div>${blowCard()}${fanCard()}<div class="sec-head"><h2>Wood feed</h2></div>${feedCard()}<div class="sec-head"><h2>Fuel silo</h2></div>${siloCard()}<div class="sec-head"><h2>Scrubber cleaning</h2></div>${scrubCard()}` });
+route('boiler', { tab: 'plant', render: () => `${pageHead('Equipment details', 'Readings, logs and history behind the plant map')}${boilers().map(boilerCard).join('')}<div class="sec-head"><h2>Blow-off valve</h2></div>${blowCard()}${fanCard()}<div class="sec-head"><h2>Wood feed</h2></div>${feedCard()}<div class="sec-head"><h2>Fuel silo</h2></div>${siloCard()}<div class="sec-head"><h2>Scrubber cleaning</h2></div>${scrubCard()}` });
 
 /* ---------- blow-off sheet ---------- */
 let blow = null;
@@ -122,7 +122,7 @@ act({
 
 /* ---------- boiler readings ---------- */
 let bsCtx = null;
-function bsSheet(bid, rec) {
+export function bsSheet(bid, rec) {
   const b = boilers().find(x => x.id === bid), U = S().settings.units, L = S().settings.limits;
   bsCtx = { b: bid, id: rec ? rec.id : null };
   const v = f => rec && rec[f] != null ? rec[f] : '';

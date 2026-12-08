@@ -4,8 +4,8 @@ import { S } from './store.js';
 import { route, act, go, render } from './ui.js';
 import { esc, ymd, md, fmtNum, round2, daysBetween, addDays, openSheet, closeSheet, toast } from './util.js';
 import { series, meterDef } from './meters.js';
-import { latest, blowNow, wheelSvg, blowSheet } from './boiler.js';
-import { lastSounding, ringsOf, siloLevel, burnPerDay, siloSvg } from './silo.js';
+import { latest, blowNow, wheelSvg, blowSheet, bsSheet } from './boiler.js';
+import { lastSounding, ringsOf, siloLevel, burnPerDay, siloSvg, siloSheet } from './silo.js';
 import { speciesOn, steamerOn, speciesSheet } from './species.js';
 import { update } from './store.js';
 import { tests, latestFor, chemLevel, fmtV, target } from './chem.js';
@@ -94,12 +94,12 @@ const chemText = c => `${c.t}${c.date ? ` (${md(c.date)})` : ''}${c.lv === 'bad'
 
 function boiler1Box() {
   const r = latest('b1', 'press'), p = r ? Number(r.press) : null, h = series('b1hrs').pop();
-  return box({ go: 'boiler', icon: 'boiler', name: 'Boiler 1 · wood', big: p != null ? `${fmtNum(p)} psi` : '—', lv: b1Level(p, r && r.status), wide: true, tag: chemLines('b1'),
+  return box({ go: 'b1', icon: 'boiler', name: 'Boiler 1 · wood', big: p != null ? `${fmtNum(p)} psi` : '—', lv: b1Level(p, r && r.status), wide: true, tag: chemLines('b1'),
     lines: [r ? `as of ${when(r)}` : 'No pressure logged', h ? `${fmtNum(h.value, 1)} hrs` : '', ...chemLines('b1').map(chemText)] });
 }
 function boiler2Box() {
   const u = lastUse('b2gas'), r = latest('b2', 'press');
-  return box({ go: 'm:b2gas', icon: 'boiler', name: 'Boiler 2 · gas', big: u ? `${fmtNum(u.used / B2_PER_CCF, 1)} CCF` : '—', tag: [u ? span(u) : '', ...chemLines('b2')],
+  return box({ go: 'b2', icon: 'boiler', name: 'Boiler 2 · gas', big: u ? `${fmtNum(u.used / B2_PER_CCF, 1)} CCF` : '—', tag: [u ? span(u) : '', ...chemLines('b2')],
     lines: [u ? `gas used ${span(u)}` : 'Needs two gas readings', r ? `${fmtNum(r.press)} psi ${when(r)}` : '', ...chemLines('b2').map(chemText)] });
 }
 function gasBox() {
@@ -234,6 +234,7 @@ route('plant', {
       kiln: kilnBox(), steamer: steamerBox(), cond: condBox(), water: waterBox() };
     return `<div class="pm">${mapSvg(P)}
       <p class="pm-key"><span class="pm-dot pm-ok"></span>OK <span class="pm-dot pm-amb"></span>Watch <span class="pm-dot pm-bad"></span>Act now <span class="pm-dot pm-none"></span>No status · tap any piece</p>
+      <button class="link-btn center-btn" data-act="pm-go" data-to="boiler">Equipment details & history ›</button>
       <details class="card details"><summary>All numbers</summary><div class="pm-list">${Object.values(P).map(o => o.html).join('')}</div></details></div>`;
   },
 });
@@ -244,6 +245,7 @@ const scrollTo = text => setTimeout(() => {
   if (h) h.scrollIntoView({ behavior: 'smooth', block: 'start' });
 }, 60);
 act({
+  'pm-b2log': () => bsSheet('b2'),
   'pm-steam': () => {
     const day = ymd(), on = !steamerOn(day).on;
     update(s => { const d = s.days[day] = s.days[day] || { items: {} }; d.steamer = on;
@@ -264,7 +266,10 @@ act({
       return openSheet('Walnut steamer', `<p>The steamer is <b>${on ? 'on' : 'off'}</b>${steamerBox().tag.length ? ` — ${esc(steamerBox().tag.join(', '))}` : ''}.</p>
         <p class="muted small">Counted by the day. Turning it ${on ? 'off' : 'on'} applies from today.</p>
         <div class="btn-row"><button data-act="pm-steam" data-primary>Turn steamer ${on ? 'off' : 'on'} today</button><button class="secondary" data-act="sheet-close">Cancel</button></div>`); }
-    if (to === 'silo') { go('boiler'); return scrollTo('Fuel silo'); }
+    if (to === 'silo') return siloSheet();
+    if (to === 'b1') return bsSheet('b1');
+    if (to === 'b2') return openSheet('Boiler 2 · gas', `<button class="row" data-act="pm-b2log"><span class="lbl"><b>Log Boiler 2 reading</b><small>Pressure, temperature, status</small></span><span class="chev">›</span></button>
+      <button class="row" data-act="pm-go" data-to="m:b2gas"><span class="lbl"><b>Gas meter history</b><small>Readings and use between reads</small></span><span class="chev">›</span></button>`);
     if (to === 'scrub') { go('boiler'); return scrollTo('Scrubber cleaning'); }
     go(to);
   },

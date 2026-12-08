@@ -83,7 +83,7 @@ function preview() {
   $('#sRings').textContent = fmtRings(lvl);
   $('#sPrev').innerHTML = `${Math.round(L.pct)}% full${L.cuft != null ? ` · ≈ ${fmtNum(Math.round(L.cuft))} ft³` : ''}`;
 }
-function siloSheet() {
+export function siloSheet() {
   const c = cfg(), r = lastSounding(), max = storeRings(c);
   lvl = r ? Math.round(ringsOf(r) * 4) / 4 : 0;
   openSheet('Silo level', `<div class="silo-edit"><div id="siloPic">${siloSvg(lvl, 220)}</div>
