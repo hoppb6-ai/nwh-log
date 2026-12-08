@@ -436,3 +436,8 @@ a.row { text-decoration: none; }
 .pmap .pmt-sub { font-size: 10.5px; fill: var(--muted); }
 .pm-list { padding-top: 10px; } .pm-list .pm-box { width: 100%; margin-bottom: 8px; }
 .pmap .pe-sec { fill: none; stroke: var(--text); stroke-opacity: .7; stroke-width: 1.6; }
+.pmap .pl { fill: var(--line); stroke: var(--card); stroke-width: 1; }
+.pmap .pl.pmt-ok { fill: var(--ok); } .pmap .pl.pmt-amb { fill: var(--amb); } .pmap .pl.pmt-bad { fill: var(--bad); }
+.pmap .pe-blade { stroke: #fff; stroke-width: 1.6; stroke-linecap: round; }
+.pmap .pe-chev { fill: none; stroke: var(--faint); stroke-width: 2.2; stroke-linejoin: round; }
+.pmap .pe-chev.pmt-ok { stroke: var(--ok); } .pmap .pe-chev.pmt-amb { stroke: var(--amb); } .pmap .pe-chev.pmt-bad { stroke: var(--bad); }

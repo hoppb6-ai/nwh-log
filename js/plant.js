@@ -2,7 +2,7 @@
 // with one number and a green / yellow / red status on each piece. Tap a box to open its section.
 import { S } from './store.js';
 import { route, act, go } from './ui.js';
-import { esc, ymd, md, fmtNum, round2 } from './util.js';
+import { esc, ymd, md, fmtNum, round2, daysBetween, addDays } from './util.js';
 import { series, meterDef } from './meters.js';
 import { latest } from './boiler.js';
 import { lastSounding, ringsOf, siloLevel, burnPerDay, siloSvg } from './silo.js';
@@ -55,9 +55,21 @@ const box = o => ({ ...o, lines: (o.lines || []).filter(Boolean), html: `<button
     <span class="pm-ico">${o.art || ICON[o.icon] || ''}</span><span class="pm-txt"><span class="pm-name">${esc(o.name)}</span><b class="pm-big">${o.big}</b>
     ${(o.lines || []).filter(Boolean).map(l => `<small>${l}</small>`).join('')}</span></button>` });
 
+/** Runs of a per-day value (species or steamer on/off), oldest first: [{ v, from, to (last day, or null while it's still current) }]. */
+function runs(key) {
+  const days = Object.keys(S().days).filter(d => S().days[d][key] != null && d <= ymd()).sort(), out = [];
+  days.forEach(d => { const v = S().days[d][key], last = out[out.length - 1];
+    if (last && last.v === v) return; if (last) last.to = addDays(d, -1); out.push({ v, from: d, to: null }); });
+  return out;
+}
+const dayCount = r => daysBetween(r.from, r.to || ymd()) + 1;
+const dd = n => `${n} day${n === 1 ? '' : 's'}`;
+
 function sanderBox() {
-  const sp = speciesOn(ymd());
-  return box({ go: 'sander', icon: 'sander', name: 'Sander', big: sp ? esc(sp.name) : '—', lines: [sp ? `Since ${md(sp.from)}` : 'Tap to set species'] });
+  const sp = speciesOn(ymd()), R = runs('species'), cur = R[R.length - 1], prev = R.slice(0, -1).reverse();
+  return box({ go: 'sander', icon: 'sander', name: 'Sander', big: sp ? esc(sp.name) : '—',
+    tag: cur ? [`since ${md(cur.from)} · ${dd(dayCount(cur))}`, prev[0] ? `before: ${prev[0].v} ${dayCount(prev[0])}d` : ''] : ['Tap to set species'],
+    lines: cur ? [`Since ${md(cur.from)} (${dd(dayCount(cur))})`, ...prev.slice(0, 4).map(r => `${esc(r.v)}: ${md(r.from)}–${md(r.to)} (${dd(dayCount(r))})`)] : ['Tap to set species'] });
 }
 function siloBox() {
   const r = lastSounding();
@@ -78,25 +90,28 @@ function boiler1Box() {
 }
 function boiler2Box() {
   const u = lastUse('b2gas'), r = latest('b2', 'press');
-  return box({ go: 'm:b2gas', icon: 'boiler', name: 'Boiler 2 · gas', big: u ? `${fmtNum(u.used / B2_PER_CCF, 1)} CCF` : '—',
+  return box({ go: 'm:b2gas', icon: 'boiler', name: 'Boiler 2 · gas', big: u ? `${fmtNum(u.used / B2_PER_CCF, 1)} CCF` : '—', tag: [u ? span(u) : ''],
     lines: [u ? `gas used ${span(u)}` : 'Needs two gas readings', r ? `${fmtNum(r.press)} psi ${when(r)}` : ''] });
 }
 function gasBox() {
   const u = lastUse('gas'), rg = ringGas();
-  return box({ go: 'm:gas', icon: 'gas', name: 'Main gas', big: u ? `${fmtNum(u.used, 1)} CCF` : '—', tag: [rg ? `ring gas ${fmtNum(rg.ccf, 1)}` : ''],
+  return box({ go: 'm:gas', icon: 'gas', name: 'Main gas', big: u ? `${fmtNum(u.used, 1)} CCF` : '—', tag: [u ? span(u) : '', rg ? `ring gas ${fmtNum(rg.ccf, 1)}` : ''],
     lines: [u ? span(u) : 'Needs two readings', rg ? `Ring gas ${fmtNum(rg.ccf, 1)} CCF` : ''] });
 }
 function scrubBox() {
   const ts = (S().settings.scrubTasks || DEFAULT_TASKS).map(t => ({ t, st: taskStatus(t) }));
   const lv = ts.map(({ t, st }) => st.left == null ? '' : st.left <= 0 ? 'bad' : st.left <= t.every * 0.15 ? 'amb' : 'ok');
   const short = n => n.replace(/^Clean (scrubber )?/i, '').replace(/^./, c => c.toUpperCase());
-  return box({ go: 'scrub', icon: 'scrub', name: 'Scrubber', big: '', lv: worst(lv), wide: true, tag: ts.map(({ t, st }) => `${short(t.name).replace('Eliminators', 'Elim.')}: ${st.left == null ? '—' : st.left <= 0 ? `${fmtNum(-st.left, 0)} h over` : `${fmtNum(st.left, 0)} h`}`),
+  return box({ go: 'scrub', icon: 'scrub', name: 'Scrubber', big: '', lv: worst(lv), wide: true, parts: lv, tag: ts.map(({ t, st }, i) => ({ lv: lv[i], t: `${short(t.name).replace('Eliminators', 'Elim.')}: ${st.left == null ? (st.last ? 'needs hrs' : 'not logged') : st.left <= 0 ? `${fmtNum(-st.left, 0)} h over` : `${fmtNum(st.left, 0)} h left`}` })),
     lines: ts.map(({ t, st }) => `${esc(short(t.name))}: ${st.left == null ? (st.last ? 'needs hour reading' : 'not logged') : st.left <= 0 ? `<b>${fmtNum(-st.left, 0)} run hrs over</b>` : `${fmtNum(st.left, 0)} run hrs left`}`) });
 }
 function kilnBox() { return box({ icon: 'kiln', name: 'Kilns', big: 'On', lines: ['Assumed running'] }); }
 function steamerBox() {
-  const st = steamerOn(ymd());
-  return box({ go: 'steamer', icon: 'steam', name: 'Walnut steamer', big: st.on ? 'On' : 'Off', lv: st.on ? 'amb' : '', lines: [st.from ? `Since ${md(st.from)}` : 'Never set'] });
+  const st = steamerOn(ymd()), R = runs('steamer').filter(r => r.v), cur = st.on ? R[R.length - 1] : null, last = st.on ? R[R.length - 2] : R[R.length - 1];
+  const tag = cur ? [`started ${md(cur.from)}`, `running ${dd(dayCount(cur))}`]
+    : last ? [`last ran ${md(last.from)}–${md(last.to)}`, `${dd(dayCount(last))} · off since ${md(addDays(last.to, 1))}`] : ['Never logged on'];
+  return box({ go: 'steamer', icon: 'steam', name: 'Walnut steamer', big: st.on ? 'On' : 'Off', lv: st.on ? 'amb' : '', tag,
+    lines: [...tag, ...R.slice(0, cur ? -1 : undefined).reverse().slice(cur ? 0 : 1, 4).map(r => `Ran ${md(r.from)}–${md(r.to)} (${dd(dayCount(r))})`)] });
 }
 function condBox() {
   const t = tests().find(x => x.g === 'cond' && x.kind === 'ph'), r = t && latestFor(t.id), v = r ? r.v[t.id] : null;
@@ -106,7 +121,8 @@ function condBox() {
 }
 function waterBox() {
   const u = lastUse('water');
-  return box({ go: 'm:water', icon: 'water', name: 'Makeup water', big: u ? fmtNum(u.used) : '—', lines: [u ? span(u) : 'Needs two readings'] });
+  return box({ go: 'm:water', icon: 'water', name: 'Makeup water', big: u ? fmtNum(u.used) : '—', tag: [u ? `used ${md(u.from.day)}→${md(u.to.day)}` : '', u ? 'from water meter' : ''],
+    lines: u ? [`Used between the water meter reads of ${md(u.from.day)} and ${md(u.to.day)}`, `Meter now ${fmtNum(u.to.value)}`] : ['Needs two readings'] });
 }
 
 /* ---------- the drawing ---------- */
@@ -116,7 +132,9 @@ function tag(o, x, y, w) {
   const sub = (o.tag || []).filter(Boolean).slice(0, 2), big = o.big && o.big !== '' ? o.big : '';
   let ty = y + 13, out = `<text x="${x + 7}" y="${ty}" class="pmt-name">${esc(o.name)}</text>`;
   if (big) { ty += 17; out += `<text x="${x + 7}" y="${ty}" class="pmt-big">${big}</text>`; }
-  sub.forEach(l => { ty += 13; out += `<text x="${x + 7}" y="${ty}" class="pmt-sub">${esc(l)}</text>`; });
+  sub.forEach(l => { ty += 14;
+    out += typeof l === 'string' ? `<text x="${x + 7}" y="${ty}" class="pmt-sub">${esc(l)}</text>`
+      : `<circle cx="${x + 11}" cy="${ty - 4}" r="4.5" class="pl ${TAG_LV(l.lv)}"/><text x="${x + 19}" y="${ty}" class="pmt-sub">${esc(l.t)}</text>`; });
   return `<g class="${TAG_LV(o.lv)}"><rect x="${x}" y="${y}" width="${w}" height="${ty - y + 7}" rx="7" class="pmt-bg"/>${out}</g>`;
 }
 /** Tappable group: invisible hit area + drawing + tag. */
@@ -139,38 +157,41 @@ function mapSvg(P) {
       <path d="M8 168 H106" class="pe-belt"/><circle cx="26" cy="180" r="4" class="pe"/><circle cx="88" cy="180" r="4" class="pe"/>
       <path d="M30 152 h54 M30 160 h54" class="pe-thin"/>`,
     daybin: `<path d="M252 118 H318 L298 160 H272 Z" class="pe"/><rect x="278" y="160" width="14" height="14" class="pe"/><path d="M256 126 H314" class="pe-thin"/>`,
-    b2: `<rect x="18" y="318" width="96" height="40" rx="14" class="pe"/><rect x="50" y="300" width="10" height="18" class="pe"/><circle cx="96" cy="338" r="8" class="pe"/><path d="M30 358 v8 M102 358 v8" class="pe"/>`,
+    b2: `<rect x="18" y="318" width="96" height="40" rx="14" class="pe"/><rect x="50" y="306" width="10" height="12" class="pe"/><circle cx="96" cy="338" r="8" class="pe"/><path d="M30 358 v8 M102 358 v8" class="pe"/>`,
     b1: `<rect x="150" y="304" width="150" height="54" rx="18" class="pe"/><circle cx="170" cy="331" r="11" class="pe"/><path d="M166 331 l4 -6 l4 6 z" class="pe-flame"/>
       <path d="M196 314 h90 M196 324 h90 M196 334 h90 M196 344 h90" class="pe-thin"/><path d="M165 358 v8 M285 358 v8" class="pe"/>`,
-    scrub: `<rect x="314" y="290" width="32" height="68" rx="4" class="pe"/><rect x="324" y="252" width="12" height="38" class="pe"/><path d="M318 306 h24 M318 318 h24 M318 330 h24" class="pe-thin"/><path d="M300 318 H314" class="pe"/>`,
+    scrub: `<rect x="314" y="290" width="32" height="68" rx="4" class="pe"/><rect x="324" y="252" width="12" height="38" class="pe"/><path d="M300 318 H314" class="pe"/>
+      <circle cx="330" cy="306" r="8" class="pl ${TAG_LV((P.scrub.parts || [])[0])}"/><path d="M330 306 l0 -6 M330 306 l5 3 M330 306 l-5 3" class="pe-blade"/>
+      <path d="M319 330 l5 -5 l5 5 l5 -5 l5 5 l5 -5 M319 340 l5 -5 l5 5 l5 -5 l5 5 l5 -5" class="pe-chev ${TAG_LV((P.scrub.parts || [])[1])}"/>`,
     kilns: `<path d="M20 506 V474 L48 458 L76 474 V506 Z" class="pe"/><path d="M80 506 V474 L108 458 L136 474 V506 Z" class="pe"/><path d="M38 506 v-18 h20 v18 M98 506 v-18 h20 v18" class="pe-thin"/>`,
     steamer: `<rect x="212" y="470" width="116" height="36" rx="4" class="pe"/><path d="M232 462 c0 -6 6 -6 6 -12 M262 462 c0 -6 6 -6 6 -12 M292 462 c0 -6 6 -6 6 -12" class="pe-steam"/><path d="M226 506 v6 M314 506 v6" class="pe"/>`,
     cond: `<rect x="132" y="586" width="96" height="32" rx="16" class="pe"/><path d="M148 618 v8 M212 618 v8" class="pe"/>`,
-    gasm: `<circle cx="22" cy="292" r="10" class="pe"/><path d="M22 292 l5 -4" class="pe-thin"/>`,
+    gasm: `<circle cx="22" cy="302" r="9" class="pe"/><path d="M22 302 l5 -4" class="pe-thin"/>`,
     water: `<circle cx="60" cy="602" r="9" class="pe"/><path d="M60 602 l4 -3" class="pe-thin"/>`,
   };
   const pipes = `
-    <path d="M57 128 V8 H170 V12" class="pp-dust"/>
+    <path d="M57 108 V8 H170 V12" class="pp-dust"/>
     <path d="M198 182 H232 V100 H285 V118" class="pp-dust"/>
-    <path d="M285 174 V304" class="pp-dust"/>
-    <path d="M0 292 H12 M32 292 H140 V331 H150" class="pp-gas"/><path d="M90 292 V318" class="pp-gas"/>
+    <path d="M285 174 V324" class="pp-dust"/><g transform="translate(0,20)">
+    <path d="M0 302 H13 M31 302 H140 V331 H150" class="pp-gas"/><path d="M90 302 V318" class="pp-gas"/>
     <path d="M114 338 H136 V440 M150 348 H136" class="pp-steam"/><path d="M48 440 H270 M48 440 V458 M270 440 V470" class="pp-steam"/>
     <path d="M136 490 H176 V586" class="pp-cond"/>
     <path d="M0 602 H51 M69 602 H132" class="pp-water"/>
-    <path d="M228 602 H352 V424" class="pp-cond"/><path d="M346 432 L352 422 L358 432" class="pp-cond"/>`;
-  return `<svg class="pmap" viewBox="0 0 360 690" role="img" aria-label="Plant map">
+    <path d="M228 602 H352 V424" class="pp-cond"/><path d="M346 432 L352 422 L358 432" class="pp-cond"/></g>`;
+  return `<svg class="pmap" viewBox="0 0 360 712" role="img" aria-label="Plant map">
     ${pipes}
-    ${piece(P.sander, [4, 120, 110, 108], art.sander + tag(P.sander, 8, 190, 104))}
+    ${piece(P.sander, [2, 100, 116, 150], `<g transform="translate(0,-20)">${art.sander}</g>` + tag(P.sander, 4, 170, 116))}
     ${piece(S1, [130, 6, 82, 236], siloArt(S1.pct) + tag(S1, 124, 200, 98))}
     ${piece(P.daybin, [236, 110, 124, 118], art.daybin + tag(P.daybin, 232, 180, 126))}
-    ${piece(P.gas, [0, 232, 104, 72], art.gasm + tag(P.gas, 4, 234, 96))}
+    <g transform="translate(0,20)">
+    ${piece(P.gas, [0, 228, 110, 84], art.gasm + tag(P.gas, 4, 230, 104))}
     ${piece(P.b2, [8, 280, 118, 140], art.b2 + tag(P.b2, 8, 372, 112))}
     ${piece(P.b1, [146, 296, 162, 124], art.b1 + tag(P.b1, 148, 372, 104))}
     ${piece(P.scrub, [256, 248, 104, 172], art.scrub + tag(P.scrub, 256, 372, 100))}
     ${piece(P.kiln, [14, 452, 128, 104], art.kilns + tag(P.kiln, 16, 514, 122))}
     ${piece(P.steamer, [206, 446, 128, 110], art.steamer + tag(P.steamer, 208, 518, 122))}
     ${piece(P.water, [0, 590, 120, 78], art.water + tag(P.water, 4, 618, 108))}
-    ${piece(P.cond, [124, 580, 120, 88], art.cond + tag(P.cond, 122, 630, 130))}
+    ${piece(P.cond, [124, 580, 120, 88], art.cond + tag(P.cond, 122, 630, 130))}</g>
   </svg>`;
 }
 
