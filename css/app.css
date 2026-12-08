@@ -445,3 +445,17 @@ a.row { text-decoration: none; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); margin: 0; }
 .pmap .pe-fan { stroke: var(--navy); stroke-width: 2.6; stroke-linecap: round; }
 .pmap .pmt-fan { font-size: 12px; font-weight: 750; fill: var(--text); }
+/* chem map (4.26) */
+.pmap .pp-feed { stroke: #3B7DD8; }
+.pmap .pp-chem { stroke: #8E5BD0; stroke-width: 2.5; }
+.pmap .pp-lost { stroke: var(--bad); stroke-width: 2.5; fill: none; stroke-linecap: round; }
+.pmap .cg-track { fill: var(--sec); }
+.pmap .cg-band { fill: var(--ok); opacity: .45; }
+.pmap .cg-mark { fill: var(--muted); stroke: var(--card); stroke-width: 1; }
+.pmap .cg-mark.pmt-ok { fill: var(--ok); } .pmap .cg-mark.pmt-amb { fill: var(--amb); } .pmap .cg-mark.pmt-bad { fill: var(--bad); }
+.pmap .cg-val { font-size: 12px; font-weight: 750; fill: var(--text); }
+.pmap .cg-val.pmt-amb { fill: var(--amb); } .pmap .cg-val.pmt-bad { fill: var(--bad); }
+.pmap .cg-off { font-size: 9.5px; font-weight: 650; fill: var(--bad); }
+.pmap .cg-tiny { font-size: 9.5px; fill: var(--muted); }
+.pmap .cg-valve { fill: var(--card); stroke: var(--text); stroke-opacity: .7; stroke-width: 1.4; stroke-linejoin: round; }
+.pmap .pmt-bold { font-weight: 700; fill: var(--text); }

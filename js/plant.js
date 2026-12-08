@@ -133,7 +133,7 @@ function fanBox() {
   return box({ go: 'fan', icon: 'scrub', name: 'Combustion fan', big: f ? `${fmtNum(f.hz, 1)} Hz` : '—', full: f, ign: g,
     lines: [f ? `Full operating ${fmtNum(f.hz, 2)} Hz · ${when(f)}` : 'Full speed not set', g ? `Ignition ${fmtNum(g.hz, 2)} Hz · ${when(g)}` : 'Ignition speed not set'] });
 }
-function kilnBox() { return box({ icon: 'kiln', name: 'Kilns', big: 'On', lines: ['Assumed running'] }); }
+function kilnBox() { return box({ icon: 'kiln', name: 'Kilns', big: '', lines: [] }); }
 function steamerBox() {
   const st = steamerOn(ymd()), R = runs('steamer').filter(r => r.v), cur = st.on ? R[R.length - 1] : null, last = st.on ? R[R.length - 2] : R[R.length - 1];
   const tag = cur ? [`started ${md(cur.from)}`, `running ${dd(dayCount(cur))}`]

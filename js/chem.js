@@ -6,6 +6,7 @@ import { timeField, readTime } from './fields.js';
 import { setItem } from './today.js';
 import { shareCanvas, SHARE } from './exports.js';
 import { chemCards, defaultFrom } from './cards.js';
+import { chemMapHtml } from './chemmap.js';
 
 /* ---------- definitions ---------- */
 
@@ -108,7 +109,8 @@ route('chem', {
   render: () => {
     const T = tests(), groups = [...new Set(T.map(t => t.g))];
     const feed = [...records().map(r => ({ r, k: 't' })), ...adjustments().map(r => ({ r, k: 'a' }))].sort((a, b) => byStamp(b.r, a.r)).slice(0, 20);
-    return `${groups.map(g => `<div class="sec-head"><h2>${esc(groupName(g))}</h2></div><div class="tiles two">${T.filter(t => t.g === g).map(tile).join('')}</div>`).join('')}
+    return `${chemMapHtml()}
+      <details class="card details"><summary>Test tiles & 24 h trends</summary>${groups.map(g => `<div class="sec-head"><h2>${esc(groupName(g))}</h2></div><div class="tiles two">${T.filter(t => t.g === g).map(tile).join('')}</div>`).join('')}</details>
       <div class="btn-row"><button data-act="chem-new">${testsOn(ymd()).length ? "Edit today's test" : '＋ Log test'}</button><button class="secondary" data-act="adj-new">${WRENCH} Log adjustment</button></div>
       <button class="wide chem-share" data-act="chem-png">${SHARE} Share chem PNG</button>
       <button class="card action" data-act="go" data-to="chemrep"><span class="action-ico">${CHART}</span><span class="lbl"><b>Chem report</b><small>Pick dates · trend charts · PNG, PDF or CSV</small></span><span class="chev">›</span></button>
