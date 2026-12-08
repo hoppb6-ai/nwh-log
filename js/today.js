@@ -1,7 +1,7 @@
 // Today: the daily checklist, meter readings (one-at-a-time entry with checks) and the guided round.
 import { S, update, unsavedChanges, getMeta } from './store.js';
 import { meters, items, series, compare, meterDef, dayFlags } from './meters.js';
-import { route, act, go, render, cur } from './ui.js';
+import { route, act, go, render, cur, back, pageHead } from './ui.js';
 import { $, esc, ymd, addDays, parseYmd, mdy, md, longDate, nowHM, normTime, fmtNum, openSheet, closeSheet, toast, haptic, decOf } from './util.js';
 import { activeRunCard } from './procs.js';
 import { timeField, readTime } from './fields.js';
@@ -121,7 +121,7 @@ act({
   },
   'chk-edit': el => itemSheet(today(), el.dataset.id),
   'meter-edit': el => meterSheet(today(), el.dataset.id),
-  'meter-seq': () => { const day = today(), first = meters().find(m => item(day, m.id).value == null); if (first) meterSheet(day, first.id, true); },
+  'meter-seq': () => go('meterpick', { day: today() }),
   'round-start': () => go('round', { day: today(), i: 0 }),
   'past-open': () => {
     const d = today() < ymd() ? today() : addDays(ymd(), -1);
@@ -136,8 +136,7 @@ act({
     if (day > ymd()) { toast('That date is in the future'); return; }
     let time; try { time = readTime('pTime'); } catch (e) { return; }
     closeSheet(); go('today', { day }, { replace: true });
-    const ms = meters(), first = ms.find(m => item(day, m.id).value == null) || ms[0];
-    if (first) meterSheet(day, first.id, true, time);
+    go('meterpick', { day, defTime: time || '' });
   },
   'report-open': () => go('report', { day: today() }),
   'today-png': async el => { el.disabled = true; const d = today(); await shareCanvas(meterCards(defaultFrom(d), d)); el.disabled = false; },
@@ -161,6 +160,30 @@ act({
   },
 });
 
+/* ---------- meter picker (v4.28): tap a meter to open its sheet; saving returns here ---------- */
+let pickTime = '';
+route('meterpick', {
+  tab: 'today',
+  render: ({ day = ymd(), defTime = '' }) => {
+    pickTime = defTime || '';
+    const ms = meters(), done = ms.filter(m => item(day, m.id).value != null).length;
+    return `${pageHead('Enter readings', `${esc(shortDate(day))} · ${done} of ${ms.length} entered`)}
+      <div class="card list mp-list">${ms.map(m => {
+        const r = item(day, m.id), c = compare(m.id, day), flag = c && c.flags.length;
+        const when = r.value != null ? [r.readDate && r.readDate !== day ? md(r.readDate) : '', r.time || ''].filter(Boolean).join(' ') : '';
+        return `<button class="mrow mp-row${flag ? ' flag' : ''}${r.value == null ? ' empty' : ''}" data-act="mp-open" data-id="${m.id}" data-day="${day}">
+          <span class="lbl"><span class="name">${flag ? '<span class="mp-bang" aria-label="Flagged">!</span> ' : ''}${esc(m.label)}</span>
+            <small>${r.value != null ? `Entered${when ? ' · ' + esc(when) : ''}` : 'Not entered'}</small>
+            ${flag ? c.flags.map(f => `<small class="warn">${esc(f)}</small>`).join('') : ''}</span>
+          <span class="val"><b>${r.value != null ? fmtNum(r.value, Math.max(m.dec || 0, decOf(r.value))) : '—'}</b></span><span class="chev">›</span></button>`; }).join('')}</div>
+      <button class="secondary mp-done" data-act="mp-back">Done</button>`;
+  },
+});
+act({
+  'mp-open': el => meterSheet(el.dataset.day, el.dataset.id, false, item(el.dataset.day, el.dataset.id).value == null ? pickTime : ''),
+  'mp-back': () => back('today'),
+});
+
 /* ---------- meter sheet ---------- */
 let mctx = null; // { day, id, seq }
 
@@ -172,13 +195,13 @@ function previewSeries(id, day, val, readDate, time) {
 
 export function meterSheet(day, id, seq, defTime = '') {
   mctx = { day, id, seq: !!seq, defTime };
-  const m = meterDef(id), r = item(day, id), ms = meters(), idx = ms.findIndex(x => x.id === id);
+  const m = meterDef(id), r = item(day, id);
   const prev = series(id).filter(x => x.day < day).pop();
   const cmp = compare(id, day), flagged = cmp && cmp.flags.length > 0;
   const rd = r.readDate || day, opt = rd === day ? 'log' : rd === addDays(day, 1) ? 'next' : 'other';
-  openSheet(m.label, `<p class="muted">${seq ? `Meter ${idx + 1} of ${ms.length} · ` : ''}Log day ${mdy(day)}</p>
+  openSheet(m.label, `<p class="muted">Log day ${mdy(day)}</p>
     <div class="prev">Previous: ${prev ? `<b>${fmtNum(prev.value, Math.max(m.dec || 0, decOf(prev.value)))}</b> <span>${mdy(prev.date)} ${esc(prev.time)}</span>` : '<span>none</span>'}</div>
-    <input id="mVal" class="big-in" inputmode="decimal" enterkeyhint="${seq ? 'next' : 'done'}" autocomplete="off" placeholder="Reading${m.hours ? ' (hrs)' : ''}" value="${r.value != null ? r.value : ''}" data-input="meter-preview" aria-label="${esc(m.label)} reading">
+    <input id="mVal" class="big-in" inputmode="decimal" enterkeyhint="done" autocomplete="off" placeholder="Reading${m.hours ? ' (hrs)' : ''}" value="${r.value != null ? r.value : ''}" data-input="meter-preview" aria-label="${esc(m.label)} reading">
     <div id="mPrev" class="preview"></div>
     <label>Read on</label><div class="seg" role="radiogroup">
       <button type="button" data-act="rd-opt" data-v="log" class="${opt === 'log' ? 'on' : ''}">Log day ${md(day)}</button>
@@ -187,7 +210,7 @@ export function meterSheet(day, id, seq, defTime = '') {
     <input type="date" id="mDate" value="${rd}" ${opt === 'other' ? '' : 'hidden'} data-change="meter-preview">
     ${timeField('mTime', r.time || (r.value == null ? defTime || (day === ymd() ? nowHM() : '') : ''))}
     <label>Note</label><input id="mNote" value="${esc(r.note || '')}" placeholder="Optional, e.g. Boiler off">
-    <div class="btn-row">${seq && idx < ms.length - 1 ? '<button data-act="meter-save" data-next="1" data-primary>Save & next ›</button>' : '<button data-act="meter-save" data-primary>Save</button>'}
+    <div class="btn-row"><button data-act="meter-save" data-primary>Save</button>
       ${r.value != null || r.note ? '<button class="danger secondary" data-act="meter-clear">Clear</button>' : ''}</div>
     ${flagged ? '<button class="secondary" data-act="meter-reviewed">Checked — it\'s correct (hide the warning)</button>' : ''}`);
   meterPreview();
@@ -224,8 +247,6 @@ function saveMeter(next) {
   // Editing a reading clears an earlier "checked" mark so the new value is checked again.
   setItem(day, id, { value: val, readDate: val != null && readDate !== day ? readDate : null, time, note, done: val != null || !!note, reviewed: null });
   haptic();
-  const ms = meters(), i = ms.findIndex(x => x.id === id);
-  if (next && ms[i + 1]) { render(); meterSheet(day, ms[i + 1].id, seq, mctx.defTime); return true; }
   closeSheet(); render(); toast('Reading saved');
   return true;
 }

@@ -491,3 +491,11 @@ a.row { text-decoration: none; }
 .bm-ckfoot { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 4px; }
 .bm-mark { background: #FFE08A; color: #16202B; border-radius: 3px; padding: 0 1px; }
 :root[data-theme="dark"] .bm-mark { background: #6B4E00; color: #FFE7A6; }
+
+/* ---------- meter picker (v4.28) ---------- */
+.mp-list .mp-row { min-height: 72px; }
+.mp-row .name { font-size: 18px; font-weight: 600; }
+.mp-row .val b { font-size: 24px; }
+.mp-row .chev { color: var(--faint); font-size: 24px; flex: none; }
+.mp-bang { display: inline-flex; align-items: center; justify-content: center; min-width: 22px; height: 22px; padding: 0 4px; border-radius: 6px; background: var(--bad); color: #fff; font-weight: 800; font-size: 15px; }
+.mp-done { width: 100%; margin-top: 14px; }
