@@ -1,8 +1,9 @@
-// Reports: daily report and range spreadsheets, shown on screen and exported as PNG, PDF or CSV.
+// Reports and the Export tab: daily report, range spreadsheets and a build-your-own export, shown on screen and shared as PNG, PDF or CSV.
 import { S } from './store.js';
-import { route, act, go, cur, pageHead } from './ui.js';
+import { route, act, go, cur, pageHead, render } from './ui.js';
 import { esc, ymd, addDays, mdy, md, longDate, fmtNum, decOf, parseYmd, shareFiles, toast, round2 } from './util.js';
-import { meters, items, series, compare, dayFlags } from './meters.js';
+import { meters, items, series, compare, dayFlags, allFlags, vol } from './meters.js';
+import { weekRows, weekStartOf } from './week.js';
 import { progress } from './today.js';
 import { meterCards, chemCards } from './cards.js';
 import { chemDoc, chemDaySections, chemDayOff, records as chemRecords } from './chem.js';
@@ -92,6 +93,7 @@ function docHtml(doc, { head = true } = {}) {
 
 function rangeFor(key) {
   const t = ymd(), d = parseYmd(t), ws = S().settings.weekStart ?? 1;
+  if (key === 'today') return [t, t];
   if (key === 'week') return [addDays(t, -((d.getDay() - ws + 7) % 7)), t];
   if (key === '7') return [addDays(t, -6), t];
   if (key === '30') return [addDays(t, -29), t];
@@ -102,7 +104,7 @@ function rangeFor(key) {
 
 let lastDoc = null;
 route('report', {
-  tab: 'more',
+  tab: 'export',
   render: ({ day = ymd() }) => {
     lastDoc = dailyDoc(day);
     return `${pageHead('Daily report')}<div class="day-head"><button class="icon-btn ghost" data-act="rep-shift" data-n="-1" aria-label="Previous day">‹</button><label class="day-title"><span class="eyebrow">Report for</span><b>${esc(parseYmd(day).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' }))}</b><input type="date" value="${day}" data-change="rep-pick" aria-label="Pick a date"></label><button class="icon-btn ghost" data-act="rep-shift" data-n="1" aria-label="Next day">›</button></div>
@@ -111,7 +113,7 @@ route('report', {
   after: main => drawCharts(main, lastDoc),
 });
 route('chemrep', {
-  tab: 'chem',
+  tab: 'export',
   render: ({ key = '30', from, to }) => {
     if (key !== 'custom') { to = ymd(); const n = { 7: 6, 14: 13, 30: 29, 90: 89 }[key]; from = n != null ? addDays(to, -n) : (chemRecords()[0] || { date: addDays(to, -29) }).date; }
     lastDoc = Object.assign(chemDoc(from, to), { cards: () => chemCards(from, to) });
@@ -123,7 +125,7 @@ route('chemrep', {
   after: main => drawCharts(main, lastDoc),
 });
 route('sheet', {
-  tab: 'more',
+  tab: 'export',
   render: ({ kind = 'meters', key = '30', from, to }) => {
     if (key !== 'custom') [from, to] = rangeFor(key);
     lastDoc = rangeDoc(kind, from, to);
@@ -134,6 +136,66 @@ route('sheet', {
       ${exportBar()}${docHtml(lastDoc)}`;
   },
 });
+/* ---------- Export tab (4.30): pick what goes in, the dates and the format ---------- */
+const shortL = l => l.replace(/ meter( reading)?$/i, '').replace(/ Gas Meter$/, ' gas');
+const nOf = (m, v) => fmtNum(v, Math.max(m.dec || 0, decOf(v)));
+const named = (doc, heading) => doc.sections.map((x, i) => i === 0 && !x.heading ? Object.assign({}, x, { heading }) : x);
+const EXP = [
+  { k: 'meters', l: 'Meter readings', d: 'Every reading with used / ran', build: (f, t) => named(rangeDoc('meters', f, t), 'Meter readings') },
+  { k: 'totals', l: 'Meter totals', d: 'First, last and used per meter for the dates', build: (f, t) => [{ heading: 'Meter totals', cols: [{ label: 'Meter', w: 2 }, { label: 'First', w: 2, align: 'r' }, { label: 'Last', w: 2, align: 'r' }, { label: 'Used / ran', w: 2, align: 'r' }],
+    rows: meters().map(m => { const s = series(m.id).filter(r => r.day >= f && r.day <= t), a = s[0], b = s.length > 1 ? s[s.length - 1] : null, u = a && b ? round2(b.value - a.value) : null;
+      return [shortL(m.label), a ? `${nOf(m, a.value)} (${md(a.date)})` : '', b ? `${nOf(m, b.value)} (${md(b.date)})` : '', u != null ? fmtNum(u, m.hours ? 1 : 0) + (m.hours ? ' hrs' : '') + (m.per ? ` = ${vol(m, u)}` : '') : '']; }) }] },
+  { k: 'paper', l: 'Paper log numbers', d: 'Weekly start / end / used, Monday to Monday', build: (f, t) => {
+    const rows = []; let n = 0;
+    for (let ws = weekStartOf(f); ws <= t && n < 60; ws = addDays(ws, 7), n++) weekRows(addDays(ws, 1)).forEach(({ m, start, end, used }) => { if (start) rows.push([`${md(ws)} – ${md(addDays(ws, 7))}`, shortL(m.label), nOf(m, start.value), end ? nOf(m, end.value) : '', used != null ? fmtNum(used, m.hours ? 1 : 0) + (m.per ? ` (${vol(m, used)})` : '') : '']); });
+    return [{ heading: 'Paper log numbers (week to week)', cols: [{ label: 'Week', w: 2 }, { label: 'Meter', w: 2.5 }, { label: 'Start', w: 2, align: 'r' }, { label: 'End', w: 2, align: 'r' }, { label: 'Used', w: 2.5, align: 'r' }], rows }]; } },
+  { k: 'checklist', l: 'Daily checklist', d: 'Done items, times and notes per day', build: (f, t) => named(rangeDoc('checklist', f, t), 'Daily checklist') },
+  { k: 'boiler', l: 'Boiler log', d: 'Pressure, temp, feed, blow-off and fan', build: (f, t) => named(rangeDoc('boiler', f, t), 'Boiler log') },
+  { k: 'chem', l: 'Water chemistry', d: 'Tests, adjustments and trend charts', build: (f, t) => chemDoc(f, t).sections },
+  { k: 'flags', l: 'Readings to check', d: 'Flagged meter readings', build: (f, t) => [{ heading: 'Readings to check', cols: [{ label: 'Log day', w: 1.2 }, { label: 'Meter', w: 2.5 }, { label: 'Problem', w: 7 }],
+    rows: allFlags().filter(x => x.day >= f && x.day <= t).reverse().map(x => [md(x.day), x.label, x.flags.join(' · ')]) }] },
+  { k: 'runs', l: 'Procedure runs', d: 'Startups and shutdowns logged', build: (f, t) => [{ heading: 'Procedure runs', cols: [{ label: 'Date', w: 1.2 }, { label: 'Time', w: 1 }, { label: 'Procedure', w: 4 }, { label: 'Summary', w: 5 }],
+    rows: S().runs.filter(r => r.date >= f && r.date <= t).map(r => [md(r.date), r.time || '', r.name, r.summary || '']) }] },
+  { k: 'ci', l: 'CI wish list', d: 'All ideas (not limited by the dates)', build: () => [{ heading: 'CI wish list', cols: [{ label: 'Idea', w: 2.5 }, { label: 'Status', w: 1.3 }, { label: 'Problem', w: 4 }, { label: 'Fix', w: 4 }, { label: 'Next step', w: 2.5 }, { label: 'From', w: 1.3 }],
+    rows: (S().ci || []).map(c => [c.title || '', c.status || '', c.problem || '', c.idea || '', c.next || '', c.from || '']) }] },
+];
+let expSel = new Set(['meters', 'totals']);
+export function customDoc(keys, from, to) {
+  const set = S().settings, picked = EXP.filter(e => keys.includes(e.k));
+  return { title: 'NWH export', subtitle: [`${mdy(from)} – ${mdy(to)}`, set.operator && 'Operator: ' + set.operator].filter(Boolean).join(' · '),
+    summary: picked.map(e => e.l), file: `NWH-Export-${from}-to-${to}`, sections: picked.flatMap(e => e.build(from, to)) };
+}
+let expRange = ['', ''];
+route('export', {
+  tab: 'export',
+  render: ({ key = 'week', from, to }) => {
+    if (key !== 'custom') [from, to] = rangeFor(key);
+    expRange = [from, to];
+    lastDoc = expSel.size ? customDoc([...expSel], from, to) : null;
+    return `<div class="sec-head"><h2>Quick shares</h2><span class="count">use the dates below</span></div><div class="card list">
+        <button class="row" data-act="exq-meter"><span class="lbl">Meter readings image<small>Day cards, like the original meter sheet · PNG</small></span>${SHARE}</button>
+        <button class="row" data-act="exq-chem"><span class="lbl">Chem image<small>Tests and adjustments as day cards · PNG</small></span>${SHARE}</button>
+        <button class="row" data-act="ci-share"${(S().ci || []).length ? '' : ' disabled'}><span class="lbl">CI wish list<small>As text, to paste in a message or email</small></span>${SHARE}</button>
+        <button class="row" data-act="report-open"><span class="lbl">Daily report<small>Checklist, meters and chem for one day</small></span><span class="chev">›</span></button>
+        <button class="row" data-act="go" data-to="chemrep"><span class="lbl">Chem report<small>Targets, trend charts and adjustments</small></span><span class="chev">›</span></button>
+        <button class="row" data-act="go" data-to="sheet"><span class="lbl">Spreadsheets<small>Meters, checklist or boiler log over a date range</small></span><span class="chev">›</span></button></div>
+      <div class="sec-head"><h2>Build an export</h2></div>
+      <div class="seg wrap">${[['today', 'Today'], ['week', 'This week'], ['month', 'This month'], ['lastmonth', 'Last month'], ['all', 'All'], ['custom', 'Custom']].map(([k, l]) => `<button data-act="ex-key" data-k="${k}" class="${key === k ? 'on' : ''}">${l}</button>`).join('')}</div>
+      ${key === 'custom' ? `<div class="grid2"><label>From<input type="date" value="${from}" data-change="ex-from"></label><label>To<input type="date" value="${to}" data-change="ex-to"></label></div>` : `<p class="muted small center">${mdy(from)} – ${mdy(to)}</p>`}
+      <div class="card list exp-pick">${EXP.map(e => `<label class="toggle exp-row"><input type="checkbox" data-change="ex-sel" data-k="${e.k}" ${expSel.has(e.k) ? 'checked' : ''}><span class="lbl"><b>${esc(e.l)}</b><small>${esc(e.d)}</small></span></label>`).join('')}</div>
+      ${lastDoc ? `${exportBar()}<div class="sec-head"><h2>Preview</h2></div>${docHtml(lastDoc)}` : '<p class="muted center">Tick at least one item to export.</p>'}`;
+  },
+  after: main => { if (lastDoc) drawCharts(main, lastDoc); },
+});
+act({
+  'ex-key': el => { const p = Object.assign({}, cur().params, { key: el.dataset.k }); if (el.dataset.k === 'custom' && !p.from) [p.from, p.to] = rangeFor('30'); go('export', p, { replace: true }); },
+  'ex-from': el => el.value && go('export', Object.assign({}, cur().params, { from: el.value }), { replace: true }),
+  'ex-to': el => el.value && go('export', Object.assign({}, cur().params, { to: el.value }), { replace: true }),
+  'ex-sel': el => { if (el.checked) expSel.add(el.dataset.k); else expSel.delete(el.dataset.k); const y = window.scrollY; render(); window.scrollTo(0, y); },
+  'exq-meter': async el => { el.disabled = true; await shareCanvas(meterCards(...expRange)); el.disabled = false; },
+  'exq-chem': async el => { el.disabled = true; await shareCanvas(chemCards(...expRange)); el.disabled = false; },
+});
+
 const exportBar = () => `<div class="btn-row export"><button data-act="exp" data-f="png">${SHARE} Share PNG</button><button class="secondary" data-act="exp" data-f="pdf">PDF</button><button class="secondary" data-act="exp" data-f="csv">CSV</button></div>`;
 export const SHARE = '<svg viewBox="0 0 24 24" class="ico" aria-hidden="true"><path d="M12 15V3m0 0L8 7m4-4l4 4"/><path d="M7 10H6a2 2 0 00-2 2v7a2 2 0 002 2h12a2 2 0 002-2v-7a2 2 0 00-2-2h-1"/></svg>';
 const P = () => cur().params;

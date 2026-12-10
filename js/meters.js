@@ -1,6 +1,6 @@
 // Meter readings: history, usage between reads, and sanity checks (lower values, impossible run time, bad read dates).
 import { S } from './store.js';
-import { addDays, daysBetween, fmtNum, md, round2, stampMs } from './util.js';
+import { addDays, daysBetween, fmtNum, md, round2, stampMs, ymd, pad2 } from './util.js';
 
 export const items = () => S().settings.checklist;
 export const meters = () => { const all = items().filter(i => i.meter); return S().settings.meterOrder.map(id => all.find(i => i.id === id)).filter(Boolean); };
@@ -15,7 +15,7 @@ export function series(id) {
   const out = [];
   for (const day of Object.keys(S().days).sort()) {
     const r = (S().days[day].items || {})[id];
-    if (r && r.value != null && r.value !== '' && !isNaN(r.value)) out.push({ day, value: Number(r.value), date: r.readDate || day, time: r.time || '', reviewed: !!r.reviewed });
+    if (r && r.value != null && r.value !== '' && !isNaN(r.value)) out.push({ day, value: Number(r.value), date: r.readDate || day, time: r.time || '', reviewed: !!r.reviewed, entered: r.entered || null, later: !!r.later });
   }
   return out;
 }
@@ -60,6 +60,8 @@ export function compare(id, day, ser = series(id)) {
   if (!def.hours && diff > 0) {
     const typ = typicalPerDay(id, ser), span = hours != null && hours > 0 ? hours / 24 : Math.max(dayGap, 1);
     if (typ && span < 0.25 && diff > typ * Math.max(span, 0.05) * 4 + typ * 0.1) flags.push(`Used ${fmtNum(diff)}${def.per ? ' ' + (def.count || 'counts') : ''} in only ${fmtNum(hours, 1)} hrs (typical is ${fmtNum(typ)}/day) — check the read date`);
+    // 4.30: much more than normal over a normal gap (e.g. a typo with an extra digit). Needs some history first.
+    else if (typ && span >= 0.25 && ser.length >= 6 && diff > typ * span * 3 + typ * 0.5) flags.push(`Used ${fmtNum(diff)}${def.per ? ' ' + (def.count || 'counts') : ''} over ${span < 1.5 ? `${fmtNum(span * 24, 0)} hrs` : `${fmtNum(span, 1)} days`} — about ${fmtNum(diff / (typ * span), 0)}× the typical ${fmtNum(typ)}/day. Typo?`);
   }
 
   const over = hours != null ? ` over ${fmtNum(hours, 1)} hrs` : dayGap > 1 ? ` since ${md(prev.date)}` : '';
@@ -83,3 +85,14 @@ export function dayFlags(day) {
 }
 
 export const nextDay = d => addDays(d, 1);
+
+/**
+ * 'Entered later 12/10 17:05' when a reading was typed in well after it was read (an "Earlier" session,
+ * or a reading fixed afterwards), else ''. `entered` is when it was saved (ms), `later` the session mark.
+ */
+export function lateText(entered, later, date, time) {
+  if (!entered) return '';
+  const st = stampMs(date, time), e = new Date(entered);
+  const late = later || (st != null ? entered - st > 3600e3 : ymd(e) > date);
+  return late ? `Entered later ${md(ymd(e))} ${pad2(e.getHours())}:${pad2(e.getMinutes())}` : '';
+}

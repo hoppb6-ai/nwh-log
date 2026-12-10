@@ -45,7 +45,7 @@ route('ci', {
   render: () => {
     const L = list(), open = L.filter(c => !['Done', 'Shelved'].includes(c.status)), closed = L.filter(c => ['Done', 'Shelved'].includes(c.status));
     return `${pageHead('CI wish list', 'Improvements to pitch to Continuous Improvement')}
-      <div class="btn-row"><button data-act="ci-new">Add an idea</button><button class="secondary" data-act="ci-share"${L.length ? '' : ' disabled'}>Share list</button></div>
+      <div class="btn-row"><button data-act="ci-new">Add an idea</button></div><p class="muted small">To share the list, use the Export tab.</p>
       <div class="sec-head"><h2>Open</h2><span class="count">${open.length}</span></div>
       <div class="card list">${open.length ? open.map(card).join('') : '<p class="muted">Nothing open.</p>'}</div>
       ${closed.length ? `<div class="sec-head"><h2>Done & shelved</h2><span class="count">${closed.length}</span></div><div class="card list">${closed.map(card).join('')}</div>` : ''}

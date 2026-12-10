@@ -112,7 +112,6 @@ route('chem', {
     return `${chemMapHtml()}
       <details class="card details"><summary>Test tiles & 24 h trends</summary>${groups.map(g => `<div class="sec-head"><h2>${esc(groupName(g))}</h2></div><div class="tiles two">${T.filter(t => t.g === g).map(tile).join('')}</div>`).join('')}</details>
       <div class="btn-row"><button data-act="chem-new">${testsOn(ymd()).length ? "Edit today's test" : '＋ Log test'}</button><button class="secondary" data-act="adj-new">${WRENCH} Log adjustment</button></div>
-      <button class="wide chem-share" data-act="chem-png">${SHARE} Share chem PNG</button>
       <button class="card action" data-act="go" data-to="chemrep"><span class="action-ico">${CHART}</span><span class="lbl"><b>Chem report</b><small>Pick dates · trend charts · PNG, PDF or CSV</small></span><span class="chev">›</span></button>
       <div class="sec-head"><h2>Feed pumps</h2><span class="count">last 30 days</span></div>${Object.keys(PUMPS).map(pumpCard).join('')}
       <div class="sec-head"><h2>Recent</h2></div>
