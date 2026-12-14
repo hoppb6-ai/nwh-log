@@ -129,6 +129,13 @@ function seed() {
   await pg.click('.link-btn[data-to="boiler"]'); await pg.waitForTimeout(300); ok(!/Wood feed/.test(await pg.textContent('main')), 'equipment details opens, no wood feed');
   await pg.click('#tabs [data-tab="chem"]'); await pg.waitForTimeout(300); ok(/Feed pumps/.test(await pg.textContent('main')), 'chem tab opens');
   await pg.click('#tabs [data-tab="history"]'); await pg.waitForTimeout(300); ok(true, 'history opens');
+  // 4.34: paper log water line = the reading on the Monday of today's week (on a Monday, today's own reading)
+  await pg.evaluate(() => { const s = JSON.parse(localStorage.getItem('nwh4.data')), d = new Date(); d.setDate(d.getDate() - ((d.getDay() + 6) % 7));
+    const k = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    s.days[k] = s.days[k] || { items: {} }; s.days[k].items.water = { value: 777777, time: '07:20', done: true }; localStorage.setItem('nwh4.data', JSON.stringify(s)); });
+  await pg.reload(); await pg.waitForTimeout(600); await pg.click('#tabs [data-tab="today"]'); await pg.waitForTimeout(300);
+  const paper = await pg.evaluate(() => (document.querySelector('.paper') || {}).innerText || '');
+  ok(/777,777/.test(paper), 'water line shows this week\'s Monday reading: ' + paper.replace(/\s+/g, ' ').slice(0, 220));
   // every Settings row and the CI row on More must open its page
   for (const [to, re] of [['setChecklist', /Checklist/], ['setChem', /target/i], ['setBoilers', /limit|unit/i], ['setGeneral', /PIN/], ['ci', /CI|idea/i]]) {
     await pg.click('#tabs [data-tab="more"]'); await pg.waitForTimeout(200); await pg.click(`[data-act="go"][data-to="${to}"]`); await pg.waitForTimeout(250);
