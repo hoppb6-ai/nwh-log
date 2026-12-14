@@ -19,6 +19,8 @@ Boiler operator log that runs as a Home Screen app on iPhone. Free, no account, 
 - **History → Meters:** pick a meter or *All meters (totals)*, and a range (This week Mon–Sun, This month, All, Custom; resets each visit). Shows first, last and used for the range, with a List / Chart toggle (chart = use per day, so every-other-day reads compare fairly).
 - **Fuel silo:** log the rope sounding (rings of dust, to the nearest quarter ring); shows % full and ft³. Kept simple on purpose: no day bin math and no status color until there's a better way to gauge the silo.
 - **Meter PNG:** each reading on a day card has a numbered badge that matches the key at the bottom.
+- **View PNG:** the meter image, chem image and build-your-own export each have a View button that shows the exact PNG that gets shared (Zoom in / Fit to screen, Share from there).
+- **Screen stays on** while the app is open (screen wake lock); the phone releases it when you leave the app or lock the phone.
 - **Export tab:** quick shares (meter and chem day-card images, CI list as text, daily report, chem report, spreadsheets) and a build-your-own export: tick what goes in (meter readings, meter totals, paper log numbers, checklist, boiler log, water chemistry, readings to check, procedure runs, CI list), pick the dates, then share as PNG, PDF or CSV.
 
 ## Keeping data safe

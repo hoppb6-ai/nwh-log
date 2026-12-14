@@ -520,3 +520,11 @@ small.late, .late { display: block; color: var(--accent); font-weight: 600; font
 .exp-row input { margin-top: 2px; flex: none; }
 .exp-row .lbl { display: flex; flex-direction: column; } .exp-row .lbl small { color: var(--muted); font-size: 14px; font-weight: 500; }
 #tabs button { min-width: 0; font-size: 11px; }
+
+/* 4.31: View buttons on Quick shares and the PNG viewer */
+.row-btns { display: flex; gap: 8px; flex: none; }
+.row-btns button { min-height: 44px; min-width: 44px; padding: 0 14px; font-size: 15px; }
+.png-view { overflow: auto; -webkit-overflow-scrolling: touch; border: 1px solid var(--line); border-radius: 12px; background: #fff; max-height: 66vh; }
+.png-view img { display: block; width: 100%; height: auto; }
+.png-view img + img { border-top: 4px solid var(--line); }
+.png-view.zoom img { width: 240%; max-width: none; }

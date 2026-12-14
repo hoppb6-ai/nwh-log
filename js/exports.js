@@ -1,7 +1,7 @@
 // Reports and the Export tab: daily report, range spreadsheets and a build-your-own export, shown on screen and shared as PNG, PDF or CSV.
 import { S } from './store.js';
 import { route, act, go, cur, pageHead, render } from './ui.js';
-import { esc, ymd, addDays, mdy, md, longDate, fmtNum, decOf, parseYmd, shareFiles, toast, round2 } from './util.js';
+import { esc, ymd, addDays, mdy, md, longDate, fmtNum, decOf, parseYmd, shareFiles, toast, round2, openSheet } from './util.js';
 import { meters, items, series, compare, dayFlags, allFlags, vol } from './meters.js';
 import { weekRows, weekStartOf } from './week.js';
 import { progress } from './today.js';
@@ -173,8 +173,10 @@ route('export', {
     expRange = [from, to];
     lastDoc = expSel.size ? customDoc([...expSel], from, to) : null;
     return `<div class="sec-head"><h2>Quick shares</h2><span class="count">use the dates below</span></div><div class="card list">
-        <button class="row" data-act="exq-meter"><span class="lbl">Meter readings image<small>Day cards, like the original meter sheet · PNG</small></span>${SHARE}</button>
-        <button class="row" data-act="exq-chem"><span class="lbl">Chem image<small>Tests and adjustments as day cards · PNG</small></span>${SHARE}</button>
+        <div class="row"><span class="lbl">Meter readings image<small>Day cards, like the original meter sheet · PNG</small></span>
+          <span class="row-btns"><button class="secondary" data-act="exq-view" data-k="meter">View</button><button class="secondary" data-act="exq-meter" aria-label="Share meter readings image">${SHARE}</button></span></div>
+        <div class="row"><span class="lbl">Chem image<small>Tests and adjustments as day cards · PNG</small></span>
+          <span class="row-btns"><button class="secondary" data-act="exq-view" data-k="chem">View</button><button class="secondary" data-act="exq-chem" aria-label="Share chem image">${SHARE}</button></span></div>
         <button class="row" data-act="ci-share"${(S().ci || []).length ? '' : ' disabled'}><span class="lbl">CI wish list<small>As text, to paste in a message or email</small></span>${SHARE}</button>
         <button class="row" data-act="report-open"><span class="lbl">Daily report<small>Checklist, meters and chem for one day</small></span><span class="chev">›</span></button>
         <button class="row" data-act="go" data-to="chemrep"><span class="lbl">Chem report<small>Targets, trend charts and adjustments</small></span><span class="chev">›</span></button>
@@ -194,9 +196,10 @@ act({
   'ex-sel': el => { if (el.checked) expSel.add(el.dataset.k); else expSel.delete(el.dataset.k); const y = window.scrollY; render(); window.scrollTo(0, y); },
   'exq-meter': async el => { el.disabled = true; await shareCanvas(meterCards(...expRange)); el.disabled = false; },
   'exq-chem': async el => { el.disabled = true; await shareCanvas(chemCards(...expRange)); el.disabled = false; },
+  'exq-view': el => { const c = (el.dataset.k === 'chem' ? chemCards : meterCards)(...expRange); viewPng(el.dataset.k === 'chem' ? 'Chem image' : 'Meter readings image', [{ canvas: c.canvas, name: c.file + '.png' }]); },
 });
 
-const exportBar = () => `<div class="btn-row export"><button data-act="exp" data-f="png">${SHARE} Share PNG</button><button class="secondary" data-act="exp" data-f="pdf">PDF</button><button class="secondary" data-act="exp" data-f="csv">CSV</button></div>`;
+const exportBar = () => `<div class="btn-row export"><button class="secondary" data-act="exp-view">View PNG</button><button data-act="exp" data-f="png">${SHARE} Share PNG</button><button class="secondary" data-act="exp" data-f="pdf">PDF</button><button class="secondary" data-act="exp" data-f="csv">CSV</button></div>`;
 export const SHARE = '<svg viewBox="0 0 24 24" class="ico" aria-hidden="true"><path d="M12 15V3m0 0L8 7m4-4l4 4"/><path d="M7 10H6a2 2 0 00-2 2v7a2 2 0 002 2h12a2 2 0 002-2v-7a2 2 0 00-2-2h-1"/></svg>';
 const P = () => cur().params;
 act({
@@ -206,11 +209,35 @@ act({
   'sh-key': el => { const p = Object.assign({}, P(), { key: el.dataset.k }); if (el.dataset.k === 'custom' && !p.from) [p.from, p.to] = rangeFor('30'); go('sheet', p, { replace: true }); },
   'sh-from': el => el.value && go('sheet', Object.assign({}, P(), { from: el.value }), { replace: true }),
   'sh-to': el => el.value && go('sheet', Object.assign({}, P(), { to: el.value }), { replace: true }),
+  'exp-view': () => { if (lastDoc) viewPng(lastDoc.title, pngPages(lastDoc)); },
+  'pv-zoom': el => { const v = document.querySelector('.png-view'); v.classList.toggle('zoom'); el.textContent = v.classList.contains('zoom') ? 'Fit to screen' : 'Zoom in'; },
+  'pv-share': async el => { if (!viewing) return; el.disabled = true;
+    try { const files = await Promise.all(viewing.map(p => new Promise(res => p.canvas.toBlob(b => res(new File([b], p.name, { type: 'image/png' })), 'image/png'))));
+      const r = await shareFiles(files, viewing[0].name.replace(/\.png$/, '')); if (r !== 'cancelled') toast('PNG ready'); }
+    catch (e) { console.error(e); toast('Export failed: ' + e.message); }
+    el.disabled = false; },
   'exp': async el => { if (!lastDoc) return; el.disabled = true; await exportDoc(lastDoc, el.dataset.f); el.disabled = false; },
   'cr-key': el => { const p = Object.assign({}, P(), { key: el.dataset.k }); if (el.dataset.k === 'custom' && !p.from) [p.from, p.to] = [addDays(ymd(), -29), ymd()]; go('chemrep', p, { replace: true }); },
   'cr-from': el => el.value && go('chemrep', Object.assign({}, P(), { from: el.value }), { replace: true }),
   'cr-to': el => el.value && go('chemrep', Object.assign({}, P(), { to: el.value }), { replace: true }),
 });
+
+/** The PNG pages a document exports as: [{ canvas, name }] (card images are one page; tall docs may split). */
+function pngPages(doc) {
+  if (doc.cards) { const c = doc.cards(); return [{ canvas: c.canvas, name: c.file + '.png' }]; }
+  const pages = renderPages(doc, { tall: true });
+  return pages.map((canvas, i) => ({ canvas, name: `${doc.file}${pages.length > 1 ? '-p' + (i + 1) : ''}.png` }));
+}
+/** Show the exact PNG(s) that Share would send, full width, with Zoom and Share. */
+let viewing = null, viewUrls = [];
+function viewPng(title, pages) {
+  viewing = pages; viewUrls.forEach(u => URL.revokeObjectURL(u)); viewUrls = [];
+  openSheet(title, `<p class="muted small">This is the exact image that gets shared.${pages.length > 1 ? ` ${pages.length} images.` : ''}</p>
+    <div class="png-view">${pages.map((p, i) => `<img id="pv${i}" alt="${esc(p.name)}">`).join('')}</div>
+    <div class="btn-row"><button data-act="pv-share">${SHARE} Share PNG</button><button class="secondary" data-act="pv-zoom">Zoom in</button></div>`,
+    { wide: true, onClose: () => { viewing = null; viewUrls.forEach(u => URL.revokeObjectURL(u)); viewUrls = []; } });
+  pages.forEach((p, i) => p.canvas.toBlob(b => { const u = URL.createObjectURL(b); viewUrls.push(u); const img = document.getElementById('pv' + i); if (img) img.src = u; }, 'image/png'));
+}
 
 /** Share one rendered card image ({ canvas, file }) as a PNG. */
 export async function shareCanvas({ canvas, file }) {

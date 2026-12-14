@@ -25,7 +25,8 @@ function seed() {
   pg.on('pageerror', e => errs.push(e.message)); pg.on('console', m => m.type() === 'error' && errs.push(m.text()));
   pg.on('dialog', d => d.accept());
   await pg.addInitScript(([st]) => { if (!localStorage.getItem('nwh4.data')) { localStorage.setItem('nwh4.data', st); localStorage.setItem('nwh4.pin', JSON.stringify({ none: true })); }
-    window.__spoken = []; Object.defineProperty(window, 'speechSynthesis', { configurable: true, value: { cancel() {}, speak(u) { window.__spoken.push(u.text); } } }); window.SpeechSynthesisUtterance = function (t) { this.text = t; }; }, [JSON.stringify(seed())]);
+    window.__spoken = []; Object.defineProperty(window, 'speechSynthesis', { configurable: true, value: { cancel() {}, speak(u) { window.__spoken.push(u.text); } } }); window.SpeechSynthesisUtterance = function (t) { this.text = t; };
+    window.__wake = 0; Object.defineProperty(navigator, 'wakeLock', { configurable: true, value: { request: async () => { window.__wake++; return { released: false, addEventListener() {} }; } } }); }, [JSON.stringify(seed())]);
   const shot = n => pg.screenshot({ path: `${OUT}/${n}.png`, fullPage: true });
   await pg.goto('http://localhost:8812/'); await pg.waitForTimeout(600);
   ok(await pg.isVisible('#tabs [data-tab="export"]'), 'Export tab on the bottom bar');
@@ -97,6 +98,18 @@ function seed() {
   ok(!!dl3, 'PNG export'); if (dl3) fs.copyFileSync(await dl3.path(), OUT + '/export.png');
   const [dl4] = await Promise.all([pg.waitForEvent('download', { timeout: 15000 }).catch(() => null), pg.click('[data-act="exq-meter"]')]);
   ok(!!dl4, 'quick meter image');
+  // 4.31: View buttons show the real PNG before sharing
+  await pg.click('[data-act="exq-view"][data-k="meter"]'); await pg.waitForFunction(() => { const i = document.querySelector('.png-view img'); return i && i.complete && i.naturalWidth > 0; }, null, { timeout: 8000 }).catch(() => {});
+  ok(await pg.evaluate(() => { const i = document.querySelector('.png-view img'); return !!i && i.naturalWidth > 1000; }), 'meter View shows the PNG'); await shot('14a-view-meter');
+  await pg.click('[data-act="pv-zoom"]'); ok(await pg.evaluate(() => document.querySelector('.png-view').classList.contains('zoom')), 'zoom toggles'); await shot('14b-view-zoom');
+  const [dl5] = await Promise.all([pg.waitForEvent('download', { timeout: 15000 }).catch(() => null), pg.click('[data-act="pv-share"]')]);
+  ok(!!dl5, 'Share from the viewer');
+  await pg.click('.sheet-head [data-act="sheet-close"]'); await pg.waitForTimeout(200);
+  await pg.click('[data-act="exq-view"][data-k="chem"]'); await pg.waitForSelector('.png-view img'); ok(true, 'chem View opens'); await pg.click('.sheet-head [data-act="sheet-close"]'); await pg.waitForTimeout(200);
+  await pg.click('[data-act="exp-view"]'); await pg.waitForFunction(() => [...document.querySelectorAll('.png-view img')].every(i => i.complete && i.naturalWidth > 0), null, { timeout: 15000 }).catch(() => {});
+  ok(await pg.evaluate(() => document.querySelectorAll('.png-view img').length >= 1 && [...document.querySelectorAll('.png-view img')].every(i => i.naturalWidth > 0)), 'build-your-own View PNG shows the image(s)'); await shot('14c-view-custom');
+  await pg.click('.sheet-head [data-act="sheet-close"]'); await pg.waitForTimeout(200);
+  ok(await pg.evaluate(() => window.__wake > 0), 'screen wake lock requested');
   await pg.click('[data-act="go"][data-to="sheet"]'); await pg.waitForTimeout(300);
   ok(await pg.getAttribute('#tabs [data-tab="export"]', 'aria-current') === 'page', 'spreadsheets live under Export tab');
   await pg.click('#tabs [data-tab="more"]'); await pg.waitForTimeout(200); await shot('15-more');
