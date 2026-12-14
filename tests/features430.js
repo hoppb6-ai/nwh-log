@@ -1,5 +1,5 @@
 // 4.30 feature check in an emulated iPhone with made-up data. Usage: node tests/features430.js [screenshot-dir]
-// Reading sessions (now / earlier), readback + read-aloud, high-usage flag, history range/chart/totals, Export tab.
+// Reading sessions (now / earlier), save without readback (4.31), high-usage flag, history range/chart/totals, Export tab.
 const { chromium, devices } = require('playwright');
 const http = require('http'), fs = require('fs'), path = require('path');
 const ROOT = path.resolve(__dirname, '..'), OUT = process.argv[2] || '/tmp';
@@ -41,19 +41,13 @@ function seed() {
   await pg.click('[data-act="mp-open"][data-id="gas"]'); await pg.waitForSelector('#mVal');
   const prevGas = await pg.evaluate(() => { const s = JSON.parse(localStorage.getItem('nwh4.data')); const ks = Object.keys(s.days).sort(); return s.days[ks[ks.length - 1]].items.gas.value; });
   await pg.fill('#mVal', String(prevGas + 1210)); // ~10x a normal day: typo
-  await pg.click('[data-act="meter-save"]'); await pg.waitForTimeout(200); await shot('04-readback-flag');
-  const rb = await pg.textContent('#mBack');
-  ok(await pg.isVisible('.rb-num'), 'readback screen with big number');
-  ok(/typical/.test(rb) && /Save anyway/.test(rb), 'high-usage warning on readback: ' + rb.replace(/\s+/g, ' ').slice(0, 160));
-  ok((await pg.evaluate(() => window.__spoken))[0] && /one, zero, five/.test((await pg.evaluate(() => window.__spoken))[0]), 'spoken digit by digit: ' + (await pg.evaluate(() => window.__spoken))[0]);
-  let stored = await pg.evaluate(k => (JSON.parse(localStorage.getItem('nwh4.data')).days[k] || { items: {} }).items.gas, ymd(new Date()));
-  ok(!stored, 'nothing saved before Confirm');
-  await pg.click('[data-act="meter-fix"]'); ok(await pg.isVisible('#mVal'), 'Fix goes back to the form');
-  await pg.fill('#mVal', String(prevGas + 121)); await pg.click('[data-act="meter-save"]'); await pg.waitForTimeout(200); await shot('05-readback-ok');
-  ok(/Confirm/.test(await pg.textContent('#mBack')), 'normal reading shows Confirm');
-  await pg.keyboard.press('Enter'); await pg.waitForTimeout(300);
-  stored = await pg.evaluate(k => JSON.parse(localStorage.getItem('nwh4.data')).days[k].items.gas, ymd(new Date()));
-  ok(stored && stored.value === prevGas + 121 && stored.entered && !stored.later, 'saved on Confirm (Enter), right-now not marked later');
+  await pg.waitForTimeout(200); await shot('04-warn-line');
+  ok(/typical/.test(await pg.textContent('#mPrev')), 'high-usage warning shows on the line under the box: ' + (await pg.textContent('#mPrev')).replace(/\s+/g, ' ').slice(0, 160));
+  await pg.fill('#mVal', String(prevGas + 121)); await pg.click('[data-act="meter-save"]'); await pg.waitForTimeout(300); await shot('05-saved');
+  ok(!(await pg.isVisible('#mVal')) && !(await pg.$('.rb-num')), 'Save stores straight away, no readback screen');
+  ok((await pg.evaluate(() => window.__spoken)).length === 0, 'nothing read out loud');
+  let stored = await pg.evaluate(k => JSON.parse(localStorage.getItem('nwh4.data')).days[k].items.gas, ymd(new Date()));
+  ok(stored && stored.value === prevGas + 121 && stored.entered && !stored.later, 'saved on Save, right-now not marked later');
   await pg.click('[data-act="mp-back"]'); await pg.waitForTimeout(200);
   // session: earlier
   await pg.click('[data-act="meter-seq"]'); await pg.click('[data-act="sess-later"]'); await pg.waitForSelector('#pDay');
@@ -68,7 +62,7 @@ function seed() {
   ok((await pg.inputValue('#mTime')) === '06:45', 'session time fills in: ' + await pg.inputValue('#mTime'));
   ok(/entered later/.test(await pg.textContent('.sheet')), 'sheet says it will be marked entered later');
   const w = await pg.evaluate(k => { const s = JSON.parse(localStorage.getItem('nwh4.data')), ks = Object.keys(s.days).sort().filter(d => d < k); return s.days[ks[ks.length - 1]].items.water.value; }, y2);
-  await pg.fill('#mVal', String(w + 500)); await pg.click('[data-act="meter-save"]'); await pg.waitForTimeout(150); await pg.click('[data-act="meter-confirm"]'); await pg.waitForTimeout(300); await shot('08-picker-after-later');
+  await pg.fill('#mVal', String(w + 500)); await pg.click('[data-act="meter-save"]'); await pg.waitForTimeout(300); await shot('08-picker-after-later');
   stored = await pg.evaluate(k => JSON.parse(localStorage.getItem('nwh4.data')).days[k].items.water, y2);
   ok(stored && stored.later === true && stored.time === '06:45', 'earlier reading saved on that log day, time 06:45, marked later');
   ok(/Entered later/.test(await pg.textContent('main')), 'picker row shows Entered later');
@@ -108,16 +102,15 @@ function seed() {
   await pg.click('#tabs [data-tab="more"]'); await pg.waitForTimeout(200); await shot('15-more');
   const mt = await pg.textContent('main'); ok(!/Spreadsheets/.test(mt), 'More: reports moved');
   await pg.click('[data-act="go"][data-to="setGeneral"]'); await pg.waitForTimeout(200); await shot('16-display');
-  ok(/Read meter readings out loud/.test(await pg.textContent('main')), 'read-aloud setting present');
-  await pg.uncheck('[data-change="read-aloud"]'); ok(await pg.evaluate(() => JSON.parse(localStorage.getItem('nwh4.data')).settings.readAloud === false), 'read-aloud turns off');
+  ok(!/Read meter readings out loud/.test(await pg.textContent('main')), 'read-aloud setting removed');
   await pg.click('#tabs [data-tab="chem"]'); await pg.waitForTimeout(300); ok(!/Share chem PNG/.test(await pg.textContent('main')), 'chem share button moved');
-  // guided round still works with readback
+  // guided round: Save & next moves on
   await pg.click('#tabs [data-tab="today"]'); await pg.click('[data-act="round-start"]'); await pg.waitForTimeout(200);
   for (let i = 0; i < 4; i++) { if (await pg.isVisible('[data-act="round-meter"]')) break; await pg.click('.round-nav button:last-child'); await pg.waitForTimeout(100); }
   const stepBefore = await pg.textContent('.round-top span');
   await pg.click('[data-act="round-meter"]'); await pg.waitForSelector('#mVal'); const pv = await pg.inputValue('#mVal');
-  await pg.click('[data-act="meter-save"]'); await pg.waitForTimeout(150); await pg.click('[data-act="meter-confirm"]'); await pg.waitForTimeout(300);
-  ok((await pg.textContent('.round-top span')) !== stepBefore, `guided round moves to next step after Confirm (${stepBefore} -> ${await pg.textContent('.round-top span')})`);
+  await pg.click('[data-act="meter-save"]'); await pg.waitForTimeout(300);
+  ok((await pg.textContent('.round-top span')) !== stepBefore, `guided round moves to next step after Save (${stepBefore} -> ${await pg.textContent('.round-top span')})`);
   console.log('errors:', errs); ok(!errs.length, 'no console errors');
   await b.close(); srv.close(); console.log(fails.length ? `${fails.length} FAILED` : 'ALL PASSED'); process.exit(fails.length ? 1 : 0);
 })().catch(e => { console.error(e); process.exit(2); });

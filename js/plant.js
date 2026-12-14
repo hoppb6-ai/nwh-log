@@ -5,7 +5,7 @@ import { route, act, go, render } from './ui.js';
 import { esc, ymd, md, fmtNum, round2, daysBetween, addDays, openSheet, closeSheet, toast } from './util.js';
 import { series, meterDef } from './meters.js';
 import { latest, blowNow, wheelSvg, blowSheet, bsSheet } from './boiler.js';
-import { lastSounding, ringsOf, siloLevel, burnPerDay, siloSvg, siloSheet, siloEstimate } from './silo.js';
+import { lastSounding, ringsOf, siloLevel, siloSvg, siloSheet } from './silo.js';
 import { speciesOn, steamerOn, speciesSheet } from './species.js';
 import { update } from './store.js';
 import { tests, latestFor, chemLevel, fmtV, target } from './chem.js';
@@ -17,7 +17,6 @@ import { B2_PER_CCF, feedNow, offPeriods, feedSheet } from './woodfeed.js';
 export const b1Level = (p, status) => { if (p == null) return ''; const L = S().settings.limits, low = status !== 'Off';
   return p >= L.pMax || (low && p < L.pLowMax) ? 'bad' : p >= L.pAmber || (low && p < L.pLow) ? 'amb' : 'ok'; };
 /** Silo: red under 1 day of fuel or 95%+ full; yellow 1–3 days or 85%+ full; green otherwise. */
-export const siloStatus = (days, pct) => (days != null && days < 1) || pct >= 95 ? 'bad' : (days != null && days <= 3) || pct >= 85 ? 'amb' : 'ok';
 const worst = l => l.includes('bad') ? 'bad' : l.includes('amb') ? 'amb' : l.includes('ok') ? 'ok' : '';
 
 /* ---------- numbers ---------- */
@@ -75,12 +74,10 @@ function sanderBox() {
 function siloBox() {
   const r = lastSounding();
   if (!r) return box({ go: 'silo', art: siloSvg(null, 110), name: 'Fuel silo', wide: true, big: '—', lines: ['Not logged'] });
-  // Use the day-bin estimate when there's a day bin read after the sounding; otherwise the sounding itself.
-  const S0 = siloLevel(ringsOf(r)), E = siloEstimate(), L = E || S0, burn = burnPerDay(), days = L.cuft != null && burn ? L.cuft / burn : null;
-  return box({ go: 'silo', art: siloSvg(L.rings, 110), name: E ? 'Fuel silo · est.' : 'Fuel silo', wide: true, big: `${Math.round(L.pct)}%`, lv: siloStatus(days, L.pct), pct: L.pct,
-    tag: [days != null ? `≈ ${fmtNum(days, 1)} days` : '', E ? `sounded ${Math.round(S0.pct)}% ${md(r.date)}` : ''],
-    lines: [days != null ? `≈ ${fmtNum(days, 1)} days of fuel` : 'Days left needs day bin reads',
-      E ? `Estimated: sounded ${Math.round(S0.pct)}% ${when(r)}, day bin drew ${fmtNum(Math.round(E.drawn))} ft³ by ${when(E.asOf)} (sander fill not counted)` : `Sounded ${when(r)}`] });
+  const L = siloLevel(ringsOf(r));
+  return box({ go: 'silo', art: siloSvg(L.rings, 110), name: 'Fuel silo', wide: true, big: `${Math.round(L.pct)}%`, pct: L.pct,
+    tag: [L.cuft != null ? `≈ ${fmtNum(Math.round(L.cuft))} ft³` : '', `sounded ${md(r.date)}`],
+    lines: [L.cuft != null ? `≈ ${fmtNum(Math.round(L.cuft))} ft³ on hand` : '', `Sounded ${when(r)}`] });
 }
 function daybinBox() {
   const u = lastUse('daybin'), def = meterDef('daybin');

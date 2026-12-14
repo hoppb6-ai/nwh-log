@@ -3,7 +3,6 @@ import { S, update, unsavedChanges, getMeta } from './store.js';
 import { meters, items, series, compare, meterDef, dayFlags, lateText } from './meters.js';
 import { route, act, go, render, cur, back, pageHead } from './ui.js';
 import { $, esc, ymd, addDays, parseYmd, mdy, md, longDate, nowHM, normTime, fmtNum, openSheet, closeSheet, toast, haptic, decOf } from './util.js';
-import { readAloud } from './speak.js';
 import { activeRunCard } from './procs.js';
 import { timeField, readTime } from './fields.js';
 import { chemTodayHtml } from './chem.js';
@@ -224,8 +223,7 @@ export function meterSheet(day, id, seq, defTime = '', { later = false, after = 
     <label>Note</label><input id="mNote" value="${esc(r.note || '')}" placeholder="Optional, e.g. Boiler off">
     <div class="btn-row"><button data-act="meter-save" data-primary>Save</button>
       ${r.value != null || r.note ? '<button class="danger secondary" data-act="meter-clear">Clear</button>' : ''}</div>
-    ${flagged ? '<button class="secondary" data-act="meter-reviewed">Checked — it\'s correct (hide the warning)</button>' : ''}</div>
-    <div id="mBack" hidden></div>`);
+    ${flagged ? '<button class="secondary" data-act="meter-reviewed">Checked — it\'s correct (hide the warning)</button>' : ''}</div>`);
   meterPreview();
   setTimeout(() => { const i = $('#mVal'); if (i) { i.focus(); i.select(); } }, 80);
 }
@@ -241,35 +239,14 @@ function meterPreview() {
   const c = compare(mctx.id, mctx.day, previewSeries(mctx.id, mctx.day, raw, readDateNow(), t));
   $('#mPrev').innerHTML = c ? `<span>${esc(c.text)}</span>${c.flags.map(f => `<small class="warn">${esc(f)}</small>`).join('')}` : '';
 }
-/**
- * Save button on the meter sheet: validate, then show the readback (big number, usage, any warnings, spoken aloud).
- * Nothing is stored until Confirm. Clearing a value (note only) saves straight away.
- */
+/** Save button on the meter sheet: validate and store straight away (the line under the box already shows usage and warnings). */
 function saveMeter() {
   const raw = $('#mVal').value.trim();
   let time; try { time = readTime('mTime'); } catch (e) { return false; }
   if (raw !== '' && isNaN(Number(raw))) { toast('Enter a number'); return false; }
   const readDate = readDateNow(), val = raw === '' ? null : Number(raw), note = $('#mNote').value.trim();
   mctx.pending = { val, raw, readDate, time, note };
-  if (val == null) return commitMeter();
-  const m = meterDef(mctx.id), ser = previewSeries(mctx.id, mctx.day, val, readDate, time), c = compare(mctx.id, mctx.day, ser);
-  // Catch bad read dates/times now, not weeks later: check this reading and the one after it.
-  const nxt = ser.find(r => r.day > mctx.day);
-  const probs = [...(c ? c.flags : []),
-    ...(nxt ? (compare(mctx.id, nxt.day, ser) || { flags: [] }).flags.filter(f => !/^Read date/.test(f)).map(f => `Next reading (log ${md(nxt.day)}): ${f}`) : [])];
-  const unit = m.hours ? 'hrs' : m.count || '';
-  $('#mBack').innerHTML = `<div class="rb"><span class="eyebrow">Check the reading</span>
-      <div class="rb-num">${fmtNum(val, Math.max(m.dec || 0, decOf(raw)))}${unit ? `<small>${esc(unit)}</small>` : ''}</div>
-      <p class="rb-used">${c ? esc(c.text) : ''}</p>
-      ${probs.map(f => `<p class="warn rb-warn">${esc(f)}</p>`).join('')}
-      <p class="muted small">Read ${md(readDate)}${time ? ' ' + esc(time) : ''} · log day ${md(mctx.day)}${mctx.later ? ' · marked entered later' : ''}</p>
-      <div class="btn-row"><button data-act="meter-confirm" data-primary class="${probs.length ? 'warn-btn' : ''}">${probs.length ? 'Save anyway' : '✓ Confirm'}</button><button class="secondary" data-act="meter-fix">Fix</button></div>
-      ${readAloud.on() ? '<button class="link-btn center-btn" data-act="meter-say">🔊 Say it again</button>' : ''}</div>`;
-  $('#mForm').hidden = true; $('#mBack').hidden = false;
-  $('#mForm [data-primary]').removeAttribute('data-primary');
-  $('#mBack [data-primary]').focus();
-  readAloud.number(raw);
-  return false;
+  return commitMeter();
 }
 /** Store the pending reading, then go on (next round step, or back to the list). */
 function commitMeter() {
@@ -277,7 +254,7 @@ function commitMeter() {
   // Editing a reading clears an earlier "checked" mark so the new value is checked again.
   setItem(day, id, { value: p.val, readDate: p.val != null && p.readDate !== day ? p.readDate : null, time: p.time, note: p.note, done: p.val != null || !!p.note, reviewed: null,
     entered: p.val != null ? Date.now() : null, later: p.val != null && mctx.later ? true : null });
-  readAloud.stop(); haptic();
+  haptic();
   if (after) { closeSheet(true); after(); toast('Reading saved'); return true; }
   closeSheet(); render(); toast('Reading saved');
   return true;
@@ -289,9 +266,6 @@ act({
     $('#mDate').hidden = el.dataset.v !== 'other'; meterPreview();
   },
   'meter-save': () => saveMeter(),
-  'meter-confirm': () => commitMeter(),
-  'meter-fix': () => { readAloud.stop(); $('#mBack').hidden = true; $('#mForm').hidden = false; $('#mForm [data-act="meter-save"]').setAttribute('data-primary', ''); const i = $('#mVal'); i.focus(); i.select(); },
-  'meter-say': () => mctx && mctx.pending && readAloud.number(mctx.pending.raw),
   'meter-reviewed': () => { setItem(mctx.day, mctx.id, { reviewed: true }); closeSheet(); render(); toast('Marked as checked'); },
   'meter-clear': () => {
     if (!confirm('Clear this reading?')) return;

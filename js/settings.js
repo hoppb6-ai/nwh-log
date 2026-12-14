@@ -150,7 +150,6 @@ route('setGeneral', {
       <div class="card"><h2>Colors</h2><div class="swatches">${Object.entries(PALETTES).map(([k, [name, h, p, bg, ac]]) => `<button class="swatch${(st.palette || DEFAULT_PALETTE) === k ? ' on' : ''}" data-act="palette" data-v="${k}" aria-pressed="${(st.palette || DEFAULT_PALETTE) === k}">
         <i><span style="background:${h}"></span><span style="background:${p}"></span><span style="background:${bg}"></span><span style="background:${ac}"></span></i>${name}</button>`).join('')}</div></div>
       <div class="card"><h2>Display</h2><div class="seg">${[['auto', 'Auto'], ['light', 'Light'], ['dark', 'Dark']].map(([v, l]) => `<button data-act="theme" data-v="${v}" class="${st.theme === v ? 'on' : ''}">${l}</button>`).join('')}</div>
-        <label class="toggle"><input type="checkbox" data-change="read-aloud" ${st.readAloud !== false ? 'checked' : ''}> Read meter readings out loud before saving</label>
         <label>Week starts on<select data-change="week-start">${[[0, 'Sunday'], [1, 'Monday']].map(([v, l]) => `<option value="${v}" ${Number(st.weekStart) === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label></div>
       <div class="card"><h2>Erase</h2><p class="muted small">Deletes everything in the app on this phone. Save a backup first.</p><button class="secondary danger" data-act="erase">Erase all data…</button></div>`;
   },
@@ -163,7 +162,6 @@ act({
   'pin-off': async () => { const old = prompt('Enter your current PIN to turn it off'); if (old === null) return; if (!(await checkPin(old))) return toast('Wrong PIN'); clearPin(); render(); toast('PIN turned off'); },
   'lock-min': el => update(s => { s.settings.lockMin = Number(el.value); }),
   'palette': el => { update(s => { s.settings.palette = el.dataset.v; }); applyTheme(); render(); },
-  'read-aloud': el => update(s => { s.settings.readAloud = el.checked; }),
   'theme': el => { update(s => { s.settings.theme = el.dataset.v; }); applyTheme(); render(); },
   'week-start': el => update(s => { s.settings.weekStart = Number(el.value); }),
   'erase': async () => {

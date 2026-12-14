@@ -1,10 +1,10 @@
 // Fuel silo: log how many rings of dust are in it (to the nearest quarter ring) and see how full it is at a glance.
+// Kept simple on purpose: just the rope sounding (rings, % full, ft³). No day bin math until there's a better way to gauge it.
 // Default silo: 56 ft tall, seven 8 ft rings; the bottom ring holds the controls and discharge, so 6 rings (48 ft) store dust.
 import { S, update } from './store.js';
 import { act, render } from './ui.js';
-import { $, esc, uid, ymd, md, nowHM, fmtNum, stampMs, openSheet, closeSheet, toast, haptic } from './util.js';
+import { $, esc, uid, ymd, md, nowHM, fmtNum, openSheet, closeSheet, toast, haptic } from './util.js';
 import { timeField, readTime } from './fields.js';
-import { series, meterDef } from './meters.js';
 
 export const DEFAULT_SILO = { height: 56, section: 8, deadSections: 1, diameter: 22 }; // 22 ft inside diameter, measured 12/07/26
 const cfg = () => Object.assign({}, DEFAULT_SILO, S().settings.silo);
@@ -27,31 +27,6 @@ export function siloLevel(rings, c = cfg()) {
   return { store, dust, rings: dust / c.section, pct: store > 0 ? dust / store * 100 : 0, cuft: area ? dust * area : null, capCuft: area ? store * area : null };
 }
 
-/** Recent fuel burn in ft³/day from the day bin cycle meter (last ~7 days of reads). */
-export function burnPerDay() {
-  const def = meterDef('daybin'); if (!def || !def.per) return null;
-  const ser = series('daybin').filter(r => r.time); if (ser.length < 2) return null;
-  const last = ser[ser.length - 1], t1 = stampMs(last.date, last.time);
-  const first = ser.find(r => (t1 - stampMs(r.date, r.time)) / 864e5 <= 7.5) || ser[ser.length - 2];
-  const hrs = (t1 - stampMs(first.date, first.time)) / 36e5, used = last.value - first.value;
-  return hrs >= 12 && used > 0 ? used * def.per / hrs * 24 : null;
-}
-
-/** Current level estimated from the last sounding minus what the day bin has drawn since (counts × ft³ per count).
- *  The sander filling the silo isn't counted, so on sander days this reads low until the next sounding.
- *  Returns null without a sounding, a diameter or a day bin read after the sounding. */
-export function siloEstimate() {
-  const r = lastSounding(), def = meterDef('daybin'); if (!r || !def || !def.per) return null;
-  const c = cfg(), L = siloLevel(ringsOf(r), c); if (L.cuft == null) return null;
-  const t0 = stampMs(r.date, r.time || '00:00'), ser = series('daybin').filter(x => x.time);
-  const before = ser.filter(x => stampMs(x.date, x.time) <= t0).pop(), after = ser.filter(x => stampMs(x.date, x.time) > t0);
-  const base = before || after[0], last = after[after.length - 1];
-  if (!base || !last || last === base) return null;
-  const drawn = Math.max(0, (last.value - base.value) * def.per), cuft = Math.max(0, L.cuft - drawn);
-  const area = Math.PI * (c.diameter / 2) ** 2, E = siloLevel(cuft / area / c.section, c);
-  return { ...E, drawn, counts: last.value - base.value, from: r, asOf: last, sounded: L };
-}
-
 /** Silo drawing: sections stacked, the dead bottom section hatched, dust filled to the level. */
 export function siloSvg(rings, h = 240) {
   const c = cfg(), n = Math.round(c.height / c.section), W = 90, top = 18, bodyH = h - top - 8, secH = bodyH / n;
@@ -70,24 +45,16 @@ export function siloSvg(rings, h = 240) {
     ${[...Array(n - c.deadSections)].map((_, i) => `<text x="${W + 20}" y="${(storeBot - secH * (i + 0.5) + 3).toFixed(1)}" font-size="9" fill="currentColor" opacity=".55">${i + 1}</text>`).join('')}</svg>`;
 }
 
-function summary(r) {
-  const L = siloLevel(ringsOf(r)), burn = burnPerDay();
-  const days = L.cuft != null && burn ? L.cuft / burn : null;
-  return { L, burn, days };
-}
-
 export function siloCard() {
   const r = lastSounding();
   if (!r) return `<button class="card bo-card" data-act="silo-edit"><div class="bo-wheel">${siloSvg(null, 150)}</div>
     <div class="bo-info"><b class="bo-state">Not logged</b><small>Log how many rings of dust are in the silo</small><span class="link-like">Log silo level ›</span></div></button>`;
-  const { L, burn, days } = summary(r);
+  const L = siloLevel(ringsOf(r));
   return `<button class="card bo-card" data-act="silo-edit"><div class="bo-wheel">${siloSvg(L.rings, 150)}</div>
     <div class="bo-info"><b class="bo-state">${fmtRings(L.rings)} ring${L.rings <= 1 ? "" : "s"}</b>
       <small>${Math.round(L.pct)}% full · of ${storeRings()} rings</small>
       ${L.cuft != null ? `<small>≈ ${fmtNum(Math.round(L.cuft))} ft³ on hand</small>` : '<small class="muted">Add the diameter for ft³</small>'}
-      ${days != null ? `<small><b>≈ ${fmtNum(days, 1)} days</b> at ${fmtNum(Math.round(burn))} ft³/day (day bin, last 7 days)</small>` : ''}
       <small>${md(r.date)} ${esc(r.time || '')}</small>
-      ${(() => { const E = siloEstimate(); return E ? `<small><b>Now ≈ ${fmtRings(E.rings)} rings · ${Math.round(E.pct)}%</b> — day bin drew ${fmtNum(Math.round(E.drawn))} ft³ since (${md(E.asOf.date)} ${esc(E.asOf.time)}); sander fill not counted</small>` : ''; })()}
       <span class="link-like">Log silo level ›</span></div></button>
     ${sorted().length > 1 ? `<details class="card details"><summary>Silo level history</summary>${sorted().slice(-10).reverse().map(x => { const l = siloLevel(ringsOf(x)); return `<div class="hist"><span>${md(x.date)} ${esc(x.time || '')}</span><span><b>${fmtRings(l.rings)} ring${l.rings <= 1 ? "" : "s"}</b> · ${Math.round(l.pct)}%</span></div>`; }).join('')}</details>` : ''}`;
 }

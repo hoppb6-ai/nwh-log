@@ -19,7 +19,7 @@ function wrapText(ctx, text, w) {
 }
 
 /** Shared page: header band, card grid, key. cards: [{ day, time, rows: [{ value, right, rightColor, sub, subColor }], notes: [text] }] */
-function page({ title, lines, right, cards, key, legend, foot }) {
+function page({ title, lines, right, cards, key, legend, foot, badges = false }) {
   // measure
   const mctx = document.createElement('canvas').getContext('2d');
   const cardH = cards.map(c => { let h = 64 + 8; c.rows.forEach(r => { h += r.sub ? 68 : 44; });
@@ -54,8 +54,10 @@ function page({ title, lines, right, cards, key, legend, foot }) {
       c.rows.forEach((r, k) => {
         const h = r.sub ? 68 : 44;
         if (k) { ctx.strokeStyle = C.line; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(x + PADX, ry); ctx.lineTo(x + CW - PADX, ry); ctx.stroke(); }
-        ctx.fillStyle = r.valueColor || C.ink; ctx.font = f('700', 27); ctx.fillText(r.value, x + PADX, ry + 32);
-        if (r.unit) { const vw = ctx.measureText(r.value).width; ctx.fillStyle = C.muted; ctx.font = f('600', 15); ctx.fillText(r.unit, x + PADX + vw + 5, ry + 31); }
+        const vx = badges ? x + PADX + 34 : x + PADX;
+        if (badges) badge(ctx, k + 1, x + PADX + 13, ry + 23);
+        ctx.fillStyle = r.valueColor || C.ink; ctx.font = f('700', 27); ctx.fillText(r.value, vx, ry + 32);
+        if (r.unit) { const vw = ctx.measureText(r.value).width; ctx.fillStyle = C.muted; ctx.font = f('600', 15); ctx.fillText(r.unit, vx + vw + 5, ry + 31); }
         ctx.textAlign = 'right'; ctx.fillStyle = r.rightColor || C.green; ctx.font = f('700', 20); ctx.fillText(r.right, x + CW - PADX, ry + 31);
         if (r.sub) { ctx.fillStyle = r.subColor || C.muted; ctx.font = f('600', 18); ctx.fillText(r.sub, x + CW - PADX, ry + 56); }
         ctx.textAlign = 'left'; ry += h;
@@ -66,14 +68,21 @@ function page({ title, lines, right, cards, key, legend, foot }) {
   });
   // key
   y += 18; ctx.strokeStyle = C.line; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(MX, y); ctx.lineTo(W - MX, y); ctx.stroke();
-  y += 36; ctx.fillStyle = C.navy; ctx.font = f('700', 21); ctx.fillText('KEY · readings top to bottom in each day', MX, y);
-  ctx.font = f('400', 20); ctx.fillStyle = C.ink;
-  key.forEach((t, i) => ctx.fillText(`${i + 1}. ${t}`, MX + (i % 2) * (W - 2 * MX) / 2, y + 36 + Math.floor(i / 2) * 36));
+  y += 36; ctx.fillStyle = C.navy; ctx.font = f('700', 21); ctx.fillText(badges ? 'KEY · the number beside each reading' : 'KEY · readings top to bottom in each day', MX, y);
+  key.forEach((t, i) => { const kx = MX + (i % 2) * (W - 2 * MX) / 2, ky = y + 36 + Math.floor(i / 2) * 36;
+    ctx.font = f('400', 20); ctx.fillStyle = C.ink;
+    if (badges) { badge(ctx, i + 1, kx + 13, ky - 7); ctx.font = f('400', 20); ctx.fillStyle = C.ink; ctx.fillText(t, kx + 34, ky); }
+    else ctx.fillText(`${i + 1}. ${t}`, kx, ky); });
   y += 36 + keyRows * 36 + 6;
   let lx = MX; legend.forEach(([sym, col, txt]) => { ctx.font = f('700', 19); ctx.fillStyle = col; ctx.fillText(sym, lx, y); lx += ctx.measureText(sym).width + 6;
     ctx.font = f('400', 19); ctx.fillStyle = C.ink; ctx.fillText(txt, lx, y); lx += ctx.measureText(txt).width + 22; });
   if (foot) { ctx.fillStyle = C.muted; ctx.font = f('400', 16); wrapText(ctx, foot, W - 2 * MX).forEach((t, i) => ctx.fillText(t, MX, y + 32 + i * 22)); }
   return cv;
+}
+/** Numbered circle that matches a reading to its line in the key. */
+function badge(c, n, cx, cy) {
+  c.fillStyle = C.navy; c.beginPath(); c.arc(cx, cy, 13, 0, Math.PI * 2); c.fill();
+  c.fillStyle = '#fff'; c.font = f('700', n > 9 ? 13 : 15); c.textAlign = 'center'; c.fillText(String(n), cx, cy + 5); c.textAlign = 'left';
 }
 function rr(c, x, y, w, h, r) { c.beginPath(); c.moveTo(x + r, y); c.arcTo(x + w, y, x + w, y + h, r); c.arcTo(x + w, y + h, x, y + h, r); c.arcTo(x, y + h, x, y, r); c.arcTo(x, y, x + w, y, r); c.closePath(); }
 
@@ -102,7 +111,7 @@ export function meterCards(from, to) {
   }).filter(Boolean);
   return { file: `NWH-Meters-${from}-to-${to}`, canvas: page({ title: 'NWH Meter Readings',
     lines: [`${mdy(from)} – ${mdy(to)} · ${cards.length} day${cards.length === 1 ? '' : 's'} with readings`, set.operator ? `Operator: ${set.operator}` : ''].filter(Boolean),
-    right: [generated(), set.employer || ''], cards, key: ms.map(m => m.label),
+    right: [generated(), set.employer || ''], cards, key: ms.map(m => m.label), badges: true,
     legend: [['▲ +n', C.green, 'used'], ['○ 0', C.purple, 'no use'], ['!', C.red, 'check (lower / too high / bad time)'], ['—', C.muted, 'no previous read']],
     foot: 'Hour meters: "in 20h 10m" = real time between that read and the previous one. Red if it ran longer than the time that passed (+0.25 h).' }) };
 }
