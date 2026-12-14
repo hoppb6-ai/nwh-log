@@ -47,6 +47,7 @@ export function initEvents() {
     const f = actions[el.dataset.act];
     if (f) { e.preventDefault(); f(el, e); }
     else if (el.dataset.act === 'sheet-close') closeSheet();
+    else if (el.dataset.act === 'go') go(el.dataset.to); // plain "open this page" rows (Settings, CI list, reports)
     else if (el.dataset.act === 'back') { e.preventDefault(); back(routes[current.name].tab || 'today'); }
   });
   document.addEventListener('change', e => {

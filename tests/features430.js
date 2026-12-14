@@ -129,6 +129,10 @@ function seed() {
   await pg.click('.link-btn[data-to="boiler"]'); await pg.waitForTimeout(300); ok(!/Wood feed/.test(await pg.textContent('main')), 'equipment details opens, no wood feed');
   await pg.click('#tabs [data-tab="chem"]'); await pg.waitForTimeout(300); ok(/Feed pumps/.test(await pg.textContent('main')), 'chem tab opens');
   await pg.click('#tabs [data-tab="history"]'); await pg.waitForTimeout(300); ok(true, 'history opens');
+  // every Settings row and the CI row on More must open its page
+  for (const [to, re] of [['setChecklist', /Checklist/], ['setChem', /target/i], ['setBoilers', /limit|unit/i], ['setGeneral', /PIN/], ['ci', /CI|idea/i]]) {
+    await pg.click('#tabs [data-tab="more"]'); await pg.waitForTimeout(200); await pg.click(`[data-act="go"][data-to="${to}"]`); await pg.waitForTimeout(250);
+    const t = await pg.textContent('main'); ok(!/Last backup file/.test(t) && re.test(t), `More › ${to} opens`); }
   console.log('errors:', errs); ok(!errs.length, 'no console errors');
   await b.close(); srv.close(); console.log(fails.length ? `${fails.length} FAILED` : 'ALL PASSED'); process.exit(fails.length ? 1 : 0);
 })().catch(e => { console.error(e); process.exit(2); });
