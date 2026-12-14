@@ -136,6 +136,9 @@ function seed() {
   await pg.reload(); await pg.waitForTimeout(600); await pg.click('#tabs [data-tab="today"]'); await pg.waitForTimeout(300);
   const paper = await pg.evaluate(() => (document.querySelector('.paper') || {}).innerText || '');
   ok(/777,777/.test(paper), 'water line shows this week\'s Monday reading: ' + paper.replace(/\s+/g, ' ').slice(0, 220));
+  const isMon = new Date().getDay() === 1;
+  ok(isMon ? /Close out/.test(paper) && /New sheet/.test(paper) : /This week's sheet/.test(paper) && !/Close out/.test(paper), isMon ? 'Monday: close-out sheet and new sheet' : 'weekday: just this week\'s sheet');
+  if (isMon) { const [close, fresh] = paper.split('New sheet'); ok(!/Water Meter/.test(close) && /Water Meter[\s\S]*777,777/.test(fresh), 'water only on the new sheet'); }
   // every Settings row and the CI row on More must open its page
   for (const [to, re] of [['setChecklist', /Checklist/], ['setChem', /target/i], ['setBoilers', /limit|unit/i], ['setGeneral', /PIN/], ['ci', /CI|idea/i]]) {
     await pg.click('#tabs [data-tab="more"]'); await pg.waitForTimeout(200); await pg.click(`[data-act="go"][data-to="${to}"]`); await pg.waitForTimeout(250);

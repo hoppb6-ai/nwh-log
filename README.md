@@ -21,6 +21,9 @@ Boiler operator log that runs as a Home Screen app on iPhone. Free, no account, 
 - **Screen stays on** while the app is open (screen wake lock); the phone releases it when you leave the app or lock the phone.
 - **Export tab:** quick shares (meter and chem day-card images, CI list as text, daily report, chem report, spreadsheets) and a build-your-own export: tick what goes in (meter readings, meter totals, paper log numbers, checklist, boiler log, water chemistry, readings to check, procedure runs, CI list), pick the dates, then share as PNG, PDF or CSV.
 
+## Paper log numbers (Today)
+Each paper sheet is one Monday-to-Monday week: Start = that Monday's reading, End = next Monday's, Water Meter Reading = that Monday's. On a Monday the card shows two sheets: last week's to close out (Ends) and the new one (Starts + water).
+
 ## Removed in 4.32
 Guided round, procedures, boiler terms, Michigan rules, Boiler 1 manual, sander species and wood feed on/off. Their old data (procedure runs, species, wood feed log) is still kept in the app's data and in backup files; it just isn't shown.
 
