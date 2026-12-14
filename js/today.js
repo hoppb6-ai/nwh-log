@@ -1,9 +1,8 @@
-// Today: the daily checklist, meter readings (one-at-a-time entry with checks) and the guided round.
+// Today: the daily checklist and meter readings (one-at-a-time entry with checks).
 import { S, update, unsavedChanges, getMeta } from './store.js';
 import { meters, items, series, compare, meterDef, dayFlags, lateText } from './meters.js';
 import { route, act, go, render, cur, back, pageHead } from './ui.js';
 import { $, esc, ymd, addDays, parseYmd, mdy, md, longDate, nowHM, normTime, fmtNum, openSheet, closeSheet, toast, haptic, decOf } from './util.js';
-import { activeRunCard } from './procs.js';
 import { timeField, readTime } from './fields.js';
 import { chemTodayHtml } from './chem.js';
 import { paperLogCard } from './week.js';
@@ -47,7 +46,6 @@ function backupStrip() {
 export const ICON = {
   check: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>',
   cloud: '<svg viewBox="0 0 24 24" class="ico" aria-hidden="true"><path d="M7 18a4.5 4.5 0 01-.6-8.96A6 6 0 0118 9a4 4 0 01-.5 9"/><path d="M12 12v8m0-8l-3 3m3-3l3 3"/></svg>',
-  play: '<svg viewBox="0 0 24 24" class="ico" aria-hidden="true"><path d="M8 5.5v13l10.5-6.5z" fill="currentColor" stroke="none"/></svg>',
   doc: '<svg viewBox="0 0 24 24" class="ico" aria-hidden="true"><path d="M7 3h7l5 5v13H7z"/><path d="M14 3v5h5M10 13h6M10 17h6"/></svg>',
 };
 
@@ -85,7 +83,7 @@ route('today', {
   render: ({ day = ymd() }) => {
     const isToday = day === ymd(), d = dayData(day), ms = meters(), plain = items().filter(i => !i.meter);
     const cDone = plain.filter(i => d[i.id] && d[i.id].done).length, mDone = ms.filter(m => d[m.id] && d[m.id].value != null).length;
-    const flags = dayFlags(day), html = `${activeRunCard()}${backupStrip()}
+    const flags = dayFlags(day), html = `${backupStrip()}
       <div class="day-head"><button class="icon-btn ghost" data-act="day-shift" data-n="-1" aria-label="Previous day">‹</button>
         <label class="day-title"><span class="eyebrow">${isToday ? 'Today' : day < ymd() ? 'Past day' : 'Upcoming'}</span><b>${esc(shortDate(day))}</b>
           <input type="date" value="${day}" data-change="day-pick" aria-label="Pick a date"></label>
@@ -98,8 +96,7 @@ route('today', {
         <button class="small" data-act="meter-seq">Enter readings</button></div>
         <div class="card list">${ms.map(m => meterRow(day, m)).join('')}</div></section>
       ${paperLogCard(day)}
-      ${chemTodayHtml(day)}
-      <button class="link-btn center-btn" data-act="round-start">${ICON.play} Guided round</button>`;
+      ${chemTodayHtml(day)}`;
     popId = null;
     return html;
   },
@@ -121,7 +118,6 @@ act({
   'chk-edit': el => itemSheet(today(), el.dataset.id),
   'meter-edit': el => meterSheet(today(), el.dataset.id),
   'meter-seq': () => sessionSheet(),
-  'round-start': () => go('round', { day: today(), i: 0 }),
   'sess-now': () => { closeSheet(); go('today', { day: ymd() }, { replace: true }); go('meterpick', { day: ymd(), mode: 'now' }); },
   'sess-later': () => {
     const d = today() < ymd() ? today() : addDays(ymd(), -1);
@@ -274,59 +270,3 @@ act({
   },
 });
 document.addEventListener('input', e => { if (e.target && e.target.id === 'mTime') meterPreview(); });
-
-/* ---------- guided round ---------- */
-function steps() {
-  const out = []; let metersAdded = false;
-  for (const it of items()) {
-    if (it.meter) { if (!metersAdded) { meters().forEach(m => out.push(m)); metersAdded = true; } }
-    else out.push(it);
-  }
-  return out;
-}
-route('round', {
-  tab: 'today',
-  render: ({ day, i }) => {
-    const st = steps();
-    if (i >= st.length) {
-      const d = dayData(day);
-      const missed = st.filter(it => it.meter ? !(d[it.id] && d[it.id].value != null) : !(d[it.id] && d[it.id].done));
-      const flags = dayFlags(day);
-      return `<div class="round"><h1>Round summary</h1><p class="muted">${esc(longDate(day))}</p>
-        ${missed.length ? `<div class="card"><h3>Not done (${missed.length})</h3>${missed.map(m => `<button class="row" data-act="round-go" data-i="${st.indexOf(m)}">${esc(m.label)} ›</button>`).join('')}</div>` : '<div class="card ok-card"><h3>✓ Everything done</h3></div>'}
-        ${flags.length ? `<div class="card"><h3>Needs a look</h3>${flags.map(f => `<p class="warn">${esc(f.label)}: ${esc(f.text)}</p>`).join('')}</div>` : ''}
-        <div class="btn-row"><button data-act="round-finish">Finish</button><button class="secondary" data-act="report-open-day" data-day="${day}">Daily report</button></div></div>`;
-    }
-    const it = st[i], r = item(day, it.id), c = it.meter ? compare(it.id, day) : null;
-    const prev = it.meter ? series(it.id).filter(x => x.day < day).pop() : null;
-    return `<div class="round"><div class="round-top"><button class="icon-btn" data-act="round-exit" aria-label="Exit round">✕</button><span>Step ${i + 1} of ${st.length}</span>
-        <div class="bar"><i style="width:${Math.round(i / st.length * 100)}%"></i></div></div>
-      <h1>${esc(it.label)}</h1>
-      ${it.meter ? `<div class="prev">Previous: ${prev ? `<b>${fmtNum(prev.value, Math.max(it.dec || 0, decOf(prev.value)))}</b> <span>${mdy(prev.date)} ${esc(prev.time)}</span>` : 'none'}</div>
-        <div class="round-val">${r.value != null ? `<b>${fmtNum(r.value, Math.max(it.dec || 0, decOf(r.value)))}</b>${c ? `<small>${esc(c.text)}</small>${c.flags.map(f => `<small class="warn">${esc(f)}</small>`).join('')}` : ''}` : '<span class="muted">Not read yet</span>'}</div>
-        <button class="big" data-act="round-meter" data-id="${it.id}">${r.value != null ? 'Change reading' : 'Enter reading'}</button>`
-      : `<button class="big${r.done ? ' done' : ''}" data-act="round-check" data-id="${it.id}">${r.done ? `✓ Done ${esc(r.time || '')}` : 'Mark done'}</button>
-        <button class="secondary" data-act="chk-edit-round" data-id="${it.id}">Add note / time</button>${r.note ? `<p class="note">${esc(r.note)}</p>` : ''}`}
-      <div class="btn-row round-nav"><button class="secondary" data-act="round-go" data-i="${Math.max(0, i - 1)}" ${i ? '' : 'disabled'}>‹ Back</button><button data-act="round-go" data-i="${i + 1}">${i === st.length - 1 ? 'Summary' : 'Next ›'}</button></div></div>`;
-  },
-});
-act({
-  'round-go': el => go('round', { day: cur().params.day, i: Number(el.dataset.i) }, { replace: true }),
-  'round-exit': () => go('today', { day: cur().params.day }, { replace: true }),
-  'round-finish': () => { go('today', { day: cur().params.day }, { replace: true }); toast('Round finished'); },
-  'round-check': el => {
-    const { day, i } = cur().params, r = item(day, el.dataset.id);
-    haptic();
-    if (r.done) { setItem(day, el.dataset.id, { done: false }); render(); return; }
-    setItem(day, el.dataset.id, { done: true, time: r.time || (day === ymd() ? nowHM() : '') });
-    go('round', { day, i: i + 1 }, { replace: true });
-  },
-  'chk-edit-round': el => { itemSheet(cur().params.day, el.dataset.id); },
-  'round-meter': el => { roundMeter(cur().params.day, el.dataset.id); },
-  'report-open-day': el => go('report', { day: el.dataset.day }),
-});
-function roundMeter(day, id) {
-  const { i } = cur().params;
-  meterSheet(day, id, false, '', { after: () => go('round', { day, i: i + 1 }, { replace: true }) });
-  document.querySelector('.sheet [data-act="meter-save"]').textContent = 'Save & next ›';
-}

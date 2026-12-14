@@ -2,6 +2,8 @@
 import { S } from './store.js';
 import { addDays, daysBetween, fmtNum, md, round2, stampMs, ymd, pad2 } from './util.js';
 
+/** Boiler 2's gas meter reads in cubic feet; the main meter in CCF (100 ft³). */
+export const B2_PER_CCF = 100;
 export const items = () => S().settings.checklist;
 export const meters = () => { const all = items().filter(i => i.meter); return S().settings.meterOrder.map(id => all.find(i => i.id === id)).filter(Boolean); };
 export const plainItems = () => items().filter(i => !i.meter);

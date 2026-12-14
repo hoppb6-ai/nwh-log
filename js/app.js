@@ -10,11 +10,8 @@ import './today.js';
 import './history.js';
 import './boiler.js';
 import './chem.js';
-import './procs.js';
 import './exports.js';
 import './settings.js';
-import './reference.js';
-import './b1manual.js';
 import { seedCI } from './ci.js';
 import './plant.js';
 

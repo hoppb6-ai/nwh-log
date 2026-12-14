@@ -3,20 +3,18 @@
 import { S } from './store.js';
 import { route, act, go, render } from './ui.js';
 import { esc, ymd, md, fmtNum, round2, daysBetween, addDays, openSheet, closeSheet, toast } from './util.js';
-import { series, meterDef } from './meters.js';
+import { series, meterDef, B2_PER_CCF } from './meters.js';
 import { latest, blowNow, wheelSvg, blowSheet, bsSheet } from './boiler.js';
 import { lastSounding, ringsOf, siloLevel, siloSvg, siloSheet } from './silo.js';
-import { speciesOn, steamerOn, speciesSheet } from './species.js';
+import { steamerOn } from './steamer.js';
 import { update } from './store.js';
 import { tests, latestFor, chemLevel, fmtV, target } from './chem.js';
 import { DEFAULT_TASKS, taskStatus } from './scrubber.js';
-import { B2_PER_CCF, feedNow, offPeriods, feedSheet } from './woodfeed.js';
 
 /* ---------- status cutoffs (agreed 12/07/2026) ---------- */
 /** Boiler 1 psi: green 60–80, yellow 81–90 or 45–59, red 91+ or under 45 (same limits as the Boiler tab, editable in Settings). */
 export const b1Level = (p, status) => { if (p == null) return ''; const L = S().settings.limits, low = status !== 'Off';
   return p >= L.pMax || (low && p < L.pLowMax) ? 'bad' : p >= L.pAmber || (low && p < L.pLow) ? 'amb' : 'ok'; };
-/** Silo: red under 1 day of fuel or 95%+ full; yellow 1–3 days or 85%+ full; green otherwise. */
 const worst = l => l.includes('bad') ? 'bad' : l.includes('amb') ? 'amb' : l.includes('ok') ? 'ok' : '';
 
 /* ---------- numbers ---------- */
@@ -55,7 +53,7 @@ const box = o => ({ ...o, lines: (o.lines || []).filter(Boolean), html: `<button
     <span class="pm-ico">${o.art || ICON[o.icon] || ''}</span><span class="pm-txt"><span class="pm-name">${esc(o.name)}</span><b class="pm-big">${o.big}</b>
     ${(o.lines || []).filter(Boolean).map(l => `<small>${l}</small>`).join('')}</span></button>` });
 
-/** Runs of a per-day value (species or steamer on/off), oldest first: [{ v, from, to (last day, or null while it's still current) }]. */
+/** Runs of a per-day value (steamer on/off), oldest first: [{ v, from, to (last day, or null while it's still current) }]. */
 function runs(key) {
   const days = Object.keys(S().days).filter(d => S().days[d][key] != null && d <= ymd()).sort(), out = [];
   days.forEach(d => { const v = S().days[d][key], last = out[out.length - 1];
@@ -65,12 +63,6 @@ function runs(key) {
 const dayCount = r => daysBetween(r.from, r.to || ymd()) + 1;
 const dd = n => `${n} day${n === 1 ? '' : 's'}`;
 
-function sanderBox() {
-  const sp = speciesOn(ymd()), R = runs('species'), cur = R[R.length - 1], prev = R.slice(0, -1).reverse();
-  return box({ go: 'sander', icon: 'sander', name: 'Sander', big: sp ? esc(sp.name) : '—',
-    tag: cur ? [`since ${md(cur.from)} · ${dd(dayCount(cur))}`, prev[0] ? `before: ${prev[0].v} ${dayCount(prev[0])}d` : ''] : ['Tap to set species'],
-    lines: cur ? [`Since ${md(cur.from)} (${dd(dayCount(cur))})`, ...prev.slice(0, 4).map(r => `${esc(r.v)}: ${md(r.from)}–${md(r.to)} (${dd(dayCount(r))})`)] : ['Tap to set species'] });
-}
 function siloBox() {
   const r = lastSounding();
   if (!r) return box({ go: 'silo', art: siloSvg(null, 110), name: 'Fuel silo', wide: true, big: '—', lines: ['Not logged'] });
@@ -119,12 +111,6 @@ function blowBox() {
   return box({ go: 'blow', icon: 'gas', art: wheelSvg(c ? c.clock : 12, c && c.valve, 40), name: 'Blow-off valve', big: c ? (open ? 'Open' : 'Closed') : '—', lv: c ? (open ? 'amb' : 'ok') : '',
     tag: c ? [`spoke ${c.clock} o'clock`, `since ${when(c)}`] : ['Tap to log'], clock: c ? c.clock : 12, valve: c && c.valve,
     lines: c ? [`Marked spoke at ${c.clock} o'clock`, `Since ${when(c)}`, c.note ? esc(c.note) : ''] : ['Tap to log the valve'] });
-}
-function feedBox() {
-  const c = feedNow(), on = !c || c.on, per = offPeriods()[0];
-  const lv = !c ? '' : on ? 'ok' : ['Startup', 'Shutdown'].includes(c.reason) ? 'amb' : 'bad';
-  return box({ go: 'feed', icon: 'daybin', name: 'Wood feed', big: c ? (on ? 'On' : 'Off') : '—', lv,
-    tag: [], lines: c ? [on ? `On since ${when(c)}` : `Off since ${when(c)} · ${esc(c.reason || '')}`, !on && per ? `${fmtNum(per.hours, 1)} hrs on ring gas so far` : ''] : ['Tap to log wood feed on/off'] });
 }
 const FANK = { full: 'Full', ign: 'Ignition' };
 const lastFan = k => [...S().fan].filter(r => r.kind === k).sort((a, b) => (a.date + (a.time || '')).localeCompare(b.date + (b.time || ''))).pop();
@@ -208,7 +194,7 @@ function mapSvg(P) {
     <path d="M228 602 H352 V424" class="pp-cond"/><path d="M346 432 L352 422 L358 432" class="pp-cond"/></g></g>`;
   return `<svg class="pmap" viewBox="0 0 360 792" role="img" aria-label="Plant map">
     ${pipes}
-    ${piece(P.sander, [2, 100, 116, 150], `<g transform="translate(0,-20)">${art.sander}</g>` + tag(P.sander, 4, 170, 116))}
+    <g transform="translate(0,-20)">${art.sander}</g><text x="57" y="182" class="pmt-sub" text-anchor="middle">Sander</text>
     ${piece(S1, [130, 6, 82, 236], siloArt(S1.pct) + tag(S1, 124, 200, 98))}
     ${piece(P.daybin, [236, 110, 124, 118], art.daybin + tag(P.daybin, 232, 180, 126))}
     <g transform="translate(0,20)">
@@ -216,7 +202,6 @@ function mapSvg(P) {
     ${piece(P.b2, [8, 280, 118, 180], art.b2 + tag(P.b2, 8, 372, 112))}
     ${piece(P.b1, [146, 296, 108, 164], art.b1 + tag(P.b1, 146, 372, 108))}
     ${piece(P.scrub, [304, 262, 56, 100], art.scrub + tag(P.scrub, 256, 372, 100))}
-    ${piece(P.feed, [272, 212, 88, 56], `<rect x="277" y="222" width="16" height="12" rx="2" class="pl ${'pmt-' + (P.feed.lv || 'none')}"/>${P.feed.big === 'Off' ? '<path d="M279 224 l12 8 M291 224 l-12 8" class="pe-blade"/>' : ''}` + tag(P.feed, 293, 214, 66))}
     ${piece(P.fan, [232, 312, 66, 40], `<circle cx="246" cy="331" r="12" class="pe"/><path d="M246 331 l0 -9 M246 331 l8 5 M246 331 l-8 5" class="pe-fan"/>
       <text x="262" y="328" class="pmt-sub">Fan</text><text x="262" y="341" class="pmt-fan">${P.fan.full ? fmtNum(P.fan.full.hz, 0) + ' Hz' : '—'}</text>`)}
     ${piece(P.blow, [160, 438, 180, 70], wheelSvg(P.blow.clock, P.blow.valve, 34).replace('<svg class="wheel"', '<svg x="173" y="454" class="wheel"') + tag(P.blow, 214, 446, 120))}
@@ -230,7 +215,7 @@ function mapSvg(P) {
 route('plant', {
   tab: 'plant',
   render: () => {
-    const P = { feed: feedBox(), fan: fanBox(), blow: blowBox(), sander: sanderBox(), silo: siloBox(), daybin: daybinBox(), b1: boiler1Box(), b2: boiler2Box(), gas: gasBox(), scrub: scrubBox(),
+    const P = { fan: fanBox(), blow: blowBox(), silo: siloBox(), daybin: daybinBox(), b1: boiler1Box(), b2: boiler2Box(), gas: gasBox(), scrub: scrubBox(),
       kiln: kilnBox(), steamer: steamerBox(), cond: condBox(), water: waterBox() };
     return `<div class="pm">${mapSvg(P)}
       <p class="pm-key"><span class="pm-dot pm-ok"></span>OK <span class="pm-dot pm-amb"></span>Watch <span class="pm-dot pm-bad"></span>Act now <span class="pm-dot pm-none"></span>No status · tap any piece</p>
@@ -256,9 +241,7 @@ act({
   'pm-go': el => {
     const to = el.dataset.to;
     if (to.startsWith('m:')) return go('history', { view: 'meters', meter: to.slice(2) });
-    if (to === 'sander') return speciesSheet(ymd());
     if (to === 'blow') return blowSheet();
-    if (to === 'feed') return feedSheet();
     if (to === 'fan') { const P = fanBox();
       return openSheet('Combustion fan', `<p class="muted small">Pick which setting to log.</p>${Object.entries(FANK).map(([k, t]) => { const r = k === 'full' ? P.full : P.ign;
         return `<button class="row" data-act="fan-edit" data-k="${k}"><span class="lbl"><b>${t} speed</b><small>${r ? `${fmtNum(r.hz, 2)} Hz · ${when(r)}` : 'Not set'}</small></span><span class="chev">›</span></button>`; }).join('')}`); }

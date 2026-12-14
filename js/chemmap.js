@@ -5,7 +5,7 @@
 import { S } from './store.js';
 import { esc, ymd, md, fmtNum } from './util.js';
 import { series } from './meters.js';
-import { steamerOn } from './species.js';
+import { steamerOn } from './steamer.js';
 import { tests, latestFor, chemLevel, fmtV, target, advice, pumpNow, PUMPS, label } from './chem.js';
 
 const has = x => x != null && x !== '' && !isNaN(x);

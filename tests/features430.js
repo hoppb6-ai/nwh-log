@@ -86,7 +86,7 @@ function seed() {
   await pg.click('#tabs [data-tab="export"]'); await pg.waitForTimeout(400); await shot('13-export');
   let et = await pg.textContent('main');
   ok(/Quick shares/.test(et) && /Build an export/.test(et) && /Meter totals/.test(et), 'export tab renders');
-  for (const k of ['checklist', 'paper', 'flags', 'ci', 'chem', 'runs', 'boiler']) await pg.check(`[data-change="ex-sel"][data-k="${k}"]`);
+  for (const k of ['checklist', 'paper', 'flags', 'ci', 'chem', 'boiler']) await pg.check(`[data-change="ex-sel"][data-k="${k}"]`);
   await pg.click('[data-act="ex-key"][data-k="month"]'); await pg.waitForTimeout(500); await shot('14-export-all-sections');
   et = await pg.textContent('main'); ok(/Paper log numbers/.test(et) && /CI wish list/.test(et) && /Fan light-off/.test(et), 'all sections in preview');
   const [dl] = await Promise.all([pg.waitForEvent('download', { timeout: 8000 }).catch(() => null), pg.click('[data-act="exp"][data-f="csv"]')]);
@@ -117,13 +117,18 @@ function seed() {
   await pg.click('[data-act="go"][data-to="setGeneral"]'); await pg.waitForTimeout(200); await shot('16-display');
   ok(!/Read meter readings out loud/.test(await pg.textContent('main')), 'read-aloud setting removed');
   await pg.click('#tabs [data-tab="chem"]'); await pg.waitForTimeout(300); ok(!/Share chem PNG/.test(await pg.textContent('main')), 'chem share button moved');
-  // guided round: Save & next moves on
-  await pg.click('#tabs [data-tab="today"]'); await pg.click('[data-act="round-start"]'); await pg.waitForTimeout(200);
-  for (let i = 0; i < 4; i++) { if (await pg.isVisible('[data-act="round-meter"]')) break; await pg.click('.round-nav button:last-child'); await pg.waitForTimeout(100); }
-  const stepBefore = await pg.textContent('.round-top span');
-  await pg.click('[data-act="round-meter"]'); await pg.waitForSelector('#mVal'); const pv = await pg.inputValue('#mVal');
-  await pg.click('[data-act="meter-save"]'); await pg.waitForTimeout(300);
-  ok((await pg.textContent('.round-top span')) !== stepBefore, `guided round moves to next step after Save (${stepBefore} -> ${await pg.textContent('.round-top span')})`);
+  // 4.32 pruning: removed screens are gone, the rest still opens
+  await pg.click('#tabs [data-tab="today"]'); await pg.waitForTimeout(200);
+  ok(!(await pg.$('[data-act="round-start"]')), 'guided round button gone');
+  await pg.click('#tabs [data-tab="more"]'); await pg.waitForTimeout(200);
+  const mt2 = await pg.textContent('main'); ok(!/Boiler terms|Michigan boiler rules|Startup & shutdown|Boiler 1 Manual/.test(mt2), 'Reference items gone from More');
+  await pg.click('#tabs [data-tab="plant"]'); await pg.waitForTimeout(300);
+  ok(!(await pg.$('[data-to="sander"]')) && !(await pg.$('[data-to="feed"]')), 'sander species and wood feed gone from the map');
+  await pg.click('[data-act="pm-go"][data-to="steamer"]'); await pg.waitForSelector('[data-act="pm-steam"]'); await pg.click('[data-act="pm-steam"]'); await pg.waitForTimeout(300);
+  ok(/On/.test(await pg.evaluate(() => [...document.querySelectorAll('.pm-box')].find(b => /Walnut steamer/.test(b.textContent)).textContent)), 'walnut steamer still toggles');
+  await pg.click('.link-btn[data-to="boiler"]'); await pg.waitForTimeout(300); ok(!/Wood feed/.test(await pg.textContent('main')), 'equipment details opens, no wood feed');
+  await pg.click('#tabs [data-tab="chem"]'); await pg.waitForTimeout(300); ok(/Feed pumps/.test(await pg.textContent('main')), 'chem tab opens');
+  await pg.click('#tabs [data-tab="history"]'); await pg.waitForTimeout(300); ok(true, 'history opens');
   console.log('errors:', errs); ok(!errs.length, 'no console errors');
   await b.close(); srv.close(); console.log(fails.length ? `${fails.length} FAILED` : 'ALL PASSED'); process.exit(fails.length ? 1 : 0);
 })().catch(e => { console.error(e); process.exit(2); });

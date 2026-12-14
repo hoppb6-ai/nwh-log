@@ -63,29 +63,12 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails.p
   const st = await pg.evaluate(d => JSON.parse(localStorage.getItem('nwh4.data')).days[d], day);
   ok(st && st.items.gas.value === 1054700 && st.items.evap.done, 'reading + check saved');
   await shot('today-new');
-  // round
-  await click('[data-act="round-start"]'); await pg.waitForTimeout(200); await shot('round');
-  await click('[data-act="round-exit"]');
   // boiler
   await click('#tabs [data-tab="boiler"]'); await pg.waitForTimeout(200); await shot('boiler');
   await click('[data-act="blow-edit"]'); await click('[data-act="bo-clock"][data-h="9"]'); await click('[data-act="bo-save"]'); await pg.waitForTimeout(200);
   await click('[data-act="bs-log"][data-b="b1"]'); await pg.fill('#bsP', '82'); await pg.fill('#bsT', '1020');
   await pg.dispatchEvent('#bsP', 'input'); const w = await pg.textContent('#bsWarn'); ok(/alarm/.test(w), 'pressure alarm warning: ' + w);
   await click('[data-act="bs-save"]'); await pg.waitForTimeout(200); await shot('boiler-after');
-  // procedures
-  await click('#tabs [data-tab="more"]'); await click('[data-act="go"][data-to="procs"]'); await pg.waitForTimeout(200);
-  const hasActive = await pg.isVisible('.strip.run'); console.log('   imported in-progress run visible:', hasActive);
-  await shot('procs');
-  await click('[data-act="run-open"]'); await pg.waitForTimeout(200); await shot('run');
-  await click('[data-act="run-discard"]'); await pg.waitForTimeout(200);
-  await click('[data-act="run-start"][data-id="eq-b1-shutdown"]'); await pg.waitForTimeout(200);
-  await click('.step.cur [data-act="run-done"]'); await pg.waitForTimeout(200);
-  await click('.step.cur [data-act="run-close-blow"], .step.cur [data-act="run-done"]'); await pg.waitForTimeout(200);
-  ok(/remaining/.test(await pg.textContent('main')), 'shutdown timer running after blow-off closed');
-  await shot('run-timer');
-  await click('[data-act="run-timer-override"]'); await pg.waitForTimeout(200);
-  await click('[data-act="run-finish"]'); await pg.waitForTimeout(300);
-  ok(await pg.evaluate(() => JSON.parse(localStorage.getItem('nwh4.data')).runs.length) === 4, 'run logged');
   // water chemistry
   await click('#tabs [data-tab="chem"]'); await pg.waitForTimeout(200); await shot('chem-empty');
   const tday = await pg.evaluate(() => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); });

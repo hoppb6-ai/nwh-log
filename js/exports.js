@@ -33,11 +33,9 @@ export function dailyDoc(day) {
   if (bo.length) sections.push({ heading: 'Blow-off valve', cols: [{ label: 'Time', w: 1 }, { label: 'Valve', w: 2 }, { label: 'Spoke', w: 2 }, { label: 'Note', w: 6 }], rows: bo.map(r => [r.time || '', r.valve, `${r.clock} o'clock`, r.note || '']) });
   const fan = inDay(S().fan, day);
   if (fan.length) sections.push({ heading: 'Fan speed', cols: [{ label: 'Time', w: 1 }, { label: 'Setting', w: 3 }, { label: 'Hz', w: 1, align: 'r' }, { label: 'Note', w: 5 }], rows: fan.map(r => [r.time || '', r.kind === 'ign' ? 'Ignition speed' : 'Full operating speed', fmtNum(r.hz, 2), r.note || '']) });
-  const runs = S().runs.filter(r => r.date === day);
-  runs.forEach(r => sections.push({ heading: `Procedure: ${r.name} (${r.time})`, cols: [{ label: 'Time', w: 1 }, { label: 'Step', w: 10 }], rows: r.steps.map(s => [s.time || '—', s.text]) }));
   const nf = dayFlags(day).length, nc = chemDayOff(day), nt = chemRecords().filter(r => r.date === day).length;
   return { title: `Daily report — ${longDate(day)}`, subtitle: [set.employer, set.operator && 'Operator: ' + set.operator].filter(Boolean).join(' · '), sections, file: `NWH-Daily-${day}`,
-    summary: [`Checklist ${doneN}/${plain.length}`, `Meters ${msDone}/${meters().length}`, nf ? `${nf} reading${nf > 1 ? 's' : ''} to check` : 'No readings to check', nt && { t: nc ? `${nc} chem result${nc > 1 ? 's' : ''} out of range` : 'Chem in range', warn: !!nc }, runs.length && `${runs.length} procedure run${runs.length > 1 ? 's' : ''}`].filter(Boolean) };
+    summary: [`Checklist ${doneN}/${plain.length}`, `Meters ${msDone}/${meters().length}`, nf ? `${nf} reading${nf > 1 ? 's' : ''} to check` : 'No readings to check', nt && { t: nc ? `${nc} chem result${nc > 1 ? 's' : ''} out of range` : 'Chem in range', warn: !!nc }].filter(Boolean) };
 }
 
 export function rangeDoc(kind, from, to) {
@@ -154,8 +152,6 @@ const EXP = [
   { k: 'chem', l: 'Water chemistry', d: 'Tests, adjustments and trend charts', build: (f, t) => chemDoc(f, t).sections },
   { k: 'flags', l: 'Readings to check', d: 'Flagged meter readings', build: (f, t) => [{ heading: 'Readings to check', cols: [{ label: 'Log day', w: 1.2 }, { label: 'Meter', w: 2.5 }, { label: 'Problem', w: 7 }],
     rows: allFlags().filter(x => x.day >= f && x.day <= t).reverse().map(x => [md(x.day), x.label, x.flags.join(' · ')]) }] },
-  { k: 'runs', l: 'Procedure runs', d: 'Startups and shutdowns logged', build: (f, t) => [{ heading: 'Procedure runs', cols: [{ label: 'Date', w: 1.2 }, { label: 'Time', w: 1 }, { label: 'Procedure', w: 4 }, { label: 'Summary', w: 5 }],
-    rows: S().runs.filter(r => r.date >= f && r.date <= t).map(r => [md(r.date), r.time || '', r.name, r.summary || '']) }] },
   { k: 'ci', l: 'CI wish list', d: 'All ideas (not limited by the dates)', build: () => [{ heading: 'CI wish list', cols: [{ label: 'Idea', w: 2.5 }, { label: 'Status', w: 1.3 }, { label: 'Problem', w: 4 }, { label: 'Fix', w: 4 }, { label: 'Next step', w: 2.5 }, { label: 'From', w: 1.3 }],
     rows: (S().ci || []).map(c => [c.title || '', c.status || '', c.problem || '', c.idea || '', c.next || '', c.from || '']) }] },
 ];
